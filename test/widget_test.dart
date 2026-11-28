@@ -169,4 +169,37 @@ void main() {
       expect(info.downloadUrl, 'https://example.com/app.apk');
     });
   });
+
+  group('一天多次投喂', () {
+    test('同一天的多条记录都被计入', () {
+      final records = [
+        InvestmentRecord(
+            date: DateTime(2026, 11, 28, 8), assets: 100, profit: 10),
+        InvestmentRecord(
+            date: DateTime(2026, 11, 28, 12), assets: 110, profit: 20),
+        InvestmentRecord(
+            date: DateTime(2026, 11, 28, 18), assets: 120, profit: 30),
+        InvestmentRecord(
+            date: DateTime(2026, 11, 27, 18), assets: 90, profit: 5),
+      ];
+      final today = recordsToday(records, now: DateTime(2026, 11, 28));
+      expect(today.length, 3);
+      expect(hasRecordedToday(records, now: DateTime(2026, 11, 28)), true);
+    });
+
+    test('同一天再次投喂仍给经验与金币，连击不重复增加', () {
+      final p = Profile(
+        streak: 4,
+        bestStreak: 4,
+        exp: 30,
+        coins: 20,
+        lastRecordDate: DateTime(2026, 11, 28),
+      );
+      final r = InvestmentRecord(assets: 100, profit: 0);
+      final next = applyRecord(p, r, now: DateTime(2026, 11, 28));
+      expect(next.exp, 40);
+      expect(next.coins, 25);
+      expect(next.streak, 4);
+    });
+  });
 }
