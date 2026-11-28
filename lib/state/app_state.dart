@@ -14,6 +14,8 @@ class RecordResult {
   final bool leveledUp;
   final int newLevel;
   final String message;
+  /// 今天累计投喂次数（含本次）
+  final int todayCount;
 
   const RecordResult({
     required this.expGained,
@@ -22,6 +24,7 @@ class RecordResult {
     required this.leveledUp,
     required this.newLevel,
     required this.message,
+    required this.todayCount,
   });
 }
 
@@ -51,6 +54,9 @@ class AppState extends ChangeNotifier {
   Profile get profile => _profile;
 
   bool get recordedToday => hasRecordedToday(_records);
+
+  /// 今天的投喂次数（一天可多次）
+  int get todayCount => recordsToday(_records).length;
 
   int get uniqueDays {
     final days = <DateTime>{};
@@ -158,7 +164,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     final leveledUp = finalProfile.level > oldLevel;
-    final message = _warmMessages[record.day.day % _warmMessages.length];
+    final count = recordsToday(_records).length;
+    final message = _warmMessages[(record.day.day + count - 1) %
+        _warmMessages.length];
 
     return RecordResult(
       expGained: kExpPerRecord,
@@ -167,6 +175,7 @@ class AppState extends ChangeNotifier {
       leveledUp: leveledUp,
       newLevel: finalProfile.level,
       message: message,
+      todayCount: count,
     );
   }
 }
