@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 更新检测需要通过 GitHub Releases API 联网 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="investgarden"
         android:name="${applicationName}"
