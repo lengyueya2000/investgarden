@@ -207,7 +207,9 @@ class _CelebrationOverlayState extends State<CelebrationOverlay>
                               Text(
                                 widget.result.leveledUp
                                     ? '升级啦！Lv.${widget.result.newLevel}'
-                                    : '今天也喂过啦！',
+                                    : widget.result.todayCount > 1
+                                        ? '第 ${widget.result.todayCount} 次投喂完成！'
+                                        : '今天也喂过啦！',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 19,
