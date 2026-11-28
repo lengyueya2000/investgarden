@@ -58,7 +58,7 @@ class UpdateService {
     required this.repo,
   });
 
-  static const String appVersion = '1.1.0';
+  static const String appVersion = '1.1.1';
   static const String defaultOwner = 'lengyueya2000';
   static const String defaultRepo = 'investgarden';
 
@@ -74,7 +74,7 @@ class UpdateService {
         headers: {'Accept': 'application/vnd.github+json'},
       ).timeout(const Duration(seconds: 8));
       if (response.statusCode == 404) {
-        // 仓库还没有 release
+        // 仓库还没�?release
         return (UpdateCheckResult.upToDate, null);
       }
       if (response.statusCode != 200) {
@@ -87,12 +87,12 @@ class UpdateService {
           : UpdateCheckResult.upToDate;
       return (result, info);
     } catch (_) {
-      // 无网络 / 不可达：静默降级，不打扰用户
+      // 无网�?/ 不可达：静默降级，不打扰用户
       return (UpdateCheckResult.failed, null);
     }
   }
 
-  /// 供测试与内部使用的版本比较
+  /// 供测试与内部使用的版本比�?
   bool isNewer(String remoteVersion) {
     final cur = _parse(currentVersion);
     final remote = _parse(remoteVersion);
