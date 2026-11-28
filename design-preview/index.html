@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>投资花园 InvestGarden — 设计预览</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Varela+Round&display=swap');
+  :root{
+    --cream:#FFFBEB; --amber:#D97706; --honey:#F59E0B; --green:#059669;
+    --card:#FFFFFF; --ink:#0F172A; --muted:#FCF6F0; --mutedInk:#475569;
+    --border:#FAEEE1; --shadow:#D6C7A8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Nunito','Varela Round',sans-serif;
+    background:linear-gradient(135deg,#FFF7E0,#FDEFD6 60%,#FCE9D4);
+    color:var(--ink); padding:40px 28px 60px; min-height:100vh;
+  }
+  h1{font-family:'Varela Round',sans-serif;font-size:32px;color:#8A5E22;text-align:center;letter-spacing:1px}
+  .sub{text-align:center;color:#A98457;margin:8px 0 34px;font-weight:700;font-size:15px}
+  .gallery{display:flex;flex-wrap:wrap;gap:34px;justify-content:center;align-items:flex-start}
+  .frame-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .label{font-weight:800;color:#8A5E22;font-size:15px;background:#fff;padding:7px 16px;border-radius:999px;box-shadow:0 4px 0 #EBD9B8}
+  .phone{
+    width:300px;height:620px;background:var(--cream);border-radius:38px;
+    border:5px solid #fff;box-shadow:0 20px 50px rgba(120,80,30,.28),inset 0 0 0 3px var(--border);
+    overflow:hidden;position:relative;display:flex;flex-direction:column;
+  }
+  .statusbar{height:30px;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:11px;font-weight:800;color:#A98457;flex:none}
+  .appbar{height:52px;display:flex;align-items:center;justify-content:center;font-family:'Varela Round';font-weight:800;font-size:19px;color:var(--ink);flex:none;position:relative}
+  .appbar .icon{position:absolute;left:18px;font-size:20px}
+  .body{flex:1;overflow:hidden;padding:6px 16px 10px}
+  .tabbar{height:66px;flex:none;background:#fff;border-top:3px solid var(--border);display:flex;justify-content:space-around;align-items:center;padding-bottom:6px}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:800;color:#B9A88C}
+  .tab.on{color:var(--amber)}
+  .tab .ti{font-size:22px;line-height:1}
+  .clay{background:var(--card);border:3px solid var(--border);border-radius:20px;box-shadow:0 7px 0 var(--shadow),0 10px 20px rgba(120,80,30,.12),inset -3px -3px 8px rgba(255,255,255,.9);}
+  .chips{display:flex;gap:8px;justify-content:center;margin:4px 0 12px;flex-wrap:wrap}
+  .chip{display:flex;align-items:center;gap:5px;background:#fff;border:2.5px solid var(--border);border-radius:999px;padding:6px 11px;box-shadow:0 4px 0 var(--shadow);font-weight:800;font-size:12px}
+  .chip.amber{color:var(--amber)} .chip.green{color:var(--green)} .chip.fire{color:#F97316}
+  .garden{height:212px;border-radius:24px;background:radial-gradient(circle at 50% 30%,#FFF3CF,#FBE7BC);border:3px solid var(--border);box-shadow:inset 0 -10px 22px rgba(214,199,168,.4);position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .garden .sun{position:absolute;top:14px;right:20px;font-size:26px;opacity:.8}
+  .garden .cloud{position:absolute;top:26px;left:20px;font-size:22px;opacity:.6}
+  .garden .grass{position:absolute;bottom:0;width:100%;height:46px;background:linear-gradient(#BFE3A0,#A9D487);border-radius:50% 50% 0 0 / 22px 22px 0 0}
+  .dogwrap{position:relative;z-index:2;margin-top:-14px}
+  .mood{margin-top:8px;text-align:center;font-weight:800;font-size:12px;color:#A98457}
+  .field{margin-top:10px}
+  .field label{display:block;font-size:11px;font-weight:800;color:var(--mutedInk);margin:0 0 5px 4px}
+  .input{height:40px;background:var(--muted);border:2.5px solid var(--border);border-radius:16px;display:flex;align-items:center;padding:0 14px;font-weight:800;color:var(--ink);font-size:14px}
+  .input .unit{color:#B9A88C;font-size:12px;margin-right:4px}
+  .row2{display:flex;gap:10px}.row2>*{flex:1}
+  .cta{margin-top:12px;height:50px;background:linear-gradient(180deg,#F59E0B,#D97706);border:3px solid #B45309;border-radius:18px;box-shadow:0 6px 0 #9A4A08;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;font-weight:900;font-size:16px}
+  .cta.done{background:linear-gradient(180deg,#34D399,#059669);border-color:#047857;box-shadow:0 6px 0 #03694A}
+  .cardpad{padding:14px}
+  // ---- stats ----
+  .sumcard{display:flex;justify-content:space-around;padding:14px 8px;margin-bottom:12px}
+  .sumcard .col{text-align:center}.sumcard .n{font-size:19px;font-weight:900;color:var(--amber)}.sumcard .n.g{color:var(--green)}.sumcard .t{font-size:10px;color:var(--mutedInk);font-weight:700}
+  .chartbox{height:180px;padding:10px 8px 4px}
+  .chartbox svg{width:100%;height:100%}
+  .legend{display:flex;gap:10px;justify-content:center;font-size:10px;font-weight:800;color:var(--mutedInk);margin-top:6px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:4px}
+  .listtitle{font-weight:900;font-size:13px;margin:14px 2px 8px}
+  .rec{display:flex;justify-content:space-between;padding:9px 12px;margin-bottom:7px;font-size:11px;font-weight:700}
+  .rec .p{color:var(--green)}.rec .m{color:var(--mutedInk)}
+  // ---- achievements ----
+  .lvl{padding:14px;margin-bottom:12px}
+  .lvl .top{display:flex;justify-content:space-between;align-items:center}
+  .lvl .badge{background:linear-gradient(180deg,#FBBF24,#D97706);color:#fff;font-weight:900;border-radius:999px;padding:5px 12px;font-size:12px;box-shadow:0 3px 0 #B45309}
+  .bar{height:14px;border-radius:999px;background:var(--muted);border:2px solid var(--border);margin-top:12px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:64%;border-radius:999px;background:linear-gradient(90deg,#FDE68A,#F59E0B)}
+  .lvl .cap{display:flex;justify-content:space-between;font-size:10px;color:var(--mutedInk);font-weight:800;margin-top:6px}
+  .badges{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .bd{padding:12px 8px;text-align:center}
+  .bd .bi{width:46px;height:46px;border-radius:16px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#F3E7CC;color:#B9A88C;border:2.5px solid var(--border)}
+  .bd.got .bi{background:linear-gradient(180deg,#FDE68A,#FBBF24);color:#fff;box-shadow:0 4px 0 #D97706}
+  .bd .bn{font-size:11px;font-weight:900}.bd .bd2{font-size:9px;color:var(--mutedInk);font-weight:700;margin-top:3px}
+  .bd:not(.got){opacity:.6}
+  // ---- celebration overlay ----
+  .phone{position:relative}
+  .overlay{position:absolute;inset:0;background:rgba(255,225,150,.35);backdrop-filter:blur(2px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;z-index:10}
+  .float{font-weight:900;font-size:20px;display:flex;align-items:center;gap:6px;text-shadow:0 2px 0 #fff}
+  .float.a{color:var(--amber)} .float.g{color:var(--green)} .float.f{color:#F97316}
+  .halo{width:150px;height:150px;border-radius:50%;border:6px solid rgba(245,158,11,.5);position:absolute;top:calc(50% - 150px);box-shadow:0 0 0 18px rgba(245,158,11,.18)}
+  .celebcard{background:#fff;border:3px solid var(--border);border-radius:26px;box-shadow:0 12px 0 var(--shadow),0 18px 30px rgba(120,80,30,.25);padding:18px 16px;text-align:center;width:230px;margin-top:6px}
+  .celebcard .emo{font-size:40px}
+  .celebcard h3{font-family:'Varela Round';font-size:19px;margin:6px 0}
+  .celebcard p{font-size:12px;color:var(--mutedInk);font-weight:700;line-height:1.5}
+  .note{text-align:center;color:#A98457;font-size:12px;font-weight:700;margin-top:6px}
+</style>
+</head>
+<body>
+  <h1>🐾 投资花园 InvestGarden</h1>
+  <p class="sub">每日记一笔投资 · 喂一次宠物狗 · 温暖治愈的通关反馈</p>
+
+  <div class="gallery">
+
+    <!-- ============ 今日页 ============ -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>🔋 100%</span></div>
+        <div class="appbar"><span class="icon">🌿</span>今日花园</div>
+        <div class="body">
+          <div class="chips">
+            <div class="chip amber">⭐ Lv.3</div>
+            <div class="chip green">🪙 125</div>
+            <div class="chip fire">🔥 连续 12 天</div>
+          </div>
+          <div class="garden">
+            <span class="sun">☀️</span><span class="cloud">☁️</span>
+            <div class="dogwrap">
+              <svg width="150" height="140" viewBox="0 0 200 190">
+                <ellipse cx="100" cy="170" rx="52" ry="9" fill="rgba(0,0,0,.10)"/>
+                <path d="M150 120 Q188 100 178 60" stroke="#C8912F" stroke-width="15" fill="none" stroke-linecap="round"/>
+                <path d="M55 165 Q45 100 90 88 Q135 78 158 115 Q172 165 135 168 Z" fill="#D9A441" stroke="#8A5E22" stroke-width="4"/>
+                <path d="M78 160 Q74 112 108 108 Q140 114 134 160 Z" fill="#F6D9A0"/>
+                <ellipse cx="80" cy="166" rx="17" ry="12" fill="#F6D9A0" stroke="#8A5E22" stroke-width="3"/>
+                <ellipse cx="128" cy="166" rx="17" ry="12" fill="#F6D9A0" stroke="#8A5E22" stroke-width="3"/>
+                <ellipse cx="95" cy="70" rx="47" ry="42" fill="#D9A441" stroke="#8A5E22" stroke-width="4"/>
+                <path d="M62 42 Q36 46 54 82 Q70 82 74 52 Z" fill="#B87C2E" stroke="#8A5E22" stroke-width="3"/>
+                <path d="M128 42 Q154 46 136 82 Q120 82 116 52 Z" fill="#B87C2E" stroke="#8A5E22" stroke-width="3"/>
+                <ellipse cx="95" cy="86" rx="24" ry="16" fill="#F6D9A0"/>
+                <ellipse cx="95" cy="76" rx="8" ry="6" fill="#4A3320"/>
+                <path d="M95 82 L95 90 M95 90 Q84 100 74 90 M95 90 Q106 100 116 90" stroke="#4A3320" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <path d="M70 60 Q77 54 84 60" stroke="#4A3320" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <path d="M106 60 Q113 54 120 60" stroke="#4A3320" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <ellipse cx="62" cy="82" rx="7" ry="5" fill="rgba(255,105,150,.35)"/>
+                <ellipse cx="128" cy="82" rx="7" ry="5" fill="rgba(255,105,150,.35)"/>
+                <ellipse cx="95" cy="98" rx="7" ry="6" fill="#F4728A"/>
+              </svg>
+            </div>
+            <div class="grass"></div>
+          </div>
+          <div class="mood">小家伙摇着尾巴，等你来喂食 🐾</div>
+          <div class="row2">
+            <div class="field"><label>当前资产 (¥)</label><div class="input"><span class="unit">¥</span>128,500</div></div>
+            <div class="field"><label>今日盈亏 (¥)</label><div class="input"><span class="unit">¥</span>+ 320</div></div>
+          </div>
+          <div class="field"><label>今日小结</label><div class="input" style="color:#B9A88C">写点什么给未来的自己…</div></div>
+          <div class="cta">🦴 完成今日记录</div>
+        </div>
+        <div class="tabbar">
+          <div class="tab on"><span class="ti">🏠</span>今日</div>
+          <div class="tab"><span class="ti">📊</span>统计</div>
+          <div class="tab"><span class="ti">🏆</span>成就</div>
+          <div class="tab"><span class="ti">⚙️</span>我的</div>
+        </div>
+      </div>
+      <div class="label">① 今日页 · 黏土风 + 宠物狗</div>
+    </div>
+
+    <!-- ============ 完成庆祝 ============ -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>🔋 100%</span></div>
+        <div class="appbar"><span class="icon">🌿</span>今日花园</div>
+        <div class="body" style="filter:blur(1px)">
+          <div class="chips"><div class="chip amber">⭐ Lv.3</div><div class="chip fire">🔥 连续 12 天</div></div>
+          <div class="garden"><div class="dogwrap"><svg width="130" height="120" viewBox="0 0 200 190"><ellipse cx="100" cy="170" rx="52" ry="9" fill="rgba(0,0,0,.1)"/><path d="M55 165 Q45 100 90 88 Q135 78 158 115 Q172 165 135 168 Z" fill="#D9A441" stroke="#8A5E22" stroke-width="4"/><ellipse cx="95" cy="70" rx="47" ry="42" fill="#D9A441" stroke="#8A5E22" stroke-width="4"/><ellipse cx="95" cy="86" rx="24" ry="16" fill="#F6D9A0"/><ellipse cx="95" cy="76" rx="8" ry="6" fill="#4A3320"/><path d="M70 60 Q77 54 84 60 M106 60 Q113 54 120 60" stroke="#4A3320" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div><div class="grass"></div></div>
+        </div>
+        <div class="tabbar"><div class="tab on"><span class="ti">🏠</span>今日</div><div class="tab"><span class="ti">📊</span>统计</div><div class="tab"><span class="ti">🏆</span>成就</div><div class="tab"><span class="ti">⚙️</span>我的</div></div>
+        <!-- overlay -->
+        <div class="overlay">
+          <div class="halo"></div>
+          <div class="float a">⭐ +10 经验</div>
+          <div class="float g">🪙 +5 金币</div>
+          <div class="float f">🔥 连续 13 天</div>
+          <div class="celebcard">
+            <div class="emo">🐶</div>
+            <h3>今天也喂过啦！</h3>
+            <p>今天也为小家伙加了餐，它摇着尾巴谢谢你 🐾</p>
+          </div>
+        </div>
+      </div>
+      <div class="label">② 完成通关 · 飘字 + 光晕 + 温暖文案</div>
+    </div>
+
+    <!-- ============ 统计页 ============ -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>🔋 100%</span></div>
+        <div class="appbar">投资统计</div>
+        <div class="body">
+          <div class="clay sumcard">
+            <div class="col"><div class="n">¥128,500</div><div class="t">当前资产</div></div>
+            <div class="col"><div class="n g">¥+2,860</div><div class="t">本月收益</div></div>
+            <div class="col"><div class="n">12</div><div class="t">记账天数</div></div>
+          </div>
+          <div class="clay chartbox cardpad">
+            <svg viewBox="0 0 260 150" preserveAspectRatio="none">
+              <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F59E0B" stop-opacity=".35"/><stop offset="1" stop-color="#F59E0B" stop-opacity="0"/></linearGradient></defs>
+              <g stroke="#F1E4CC" stroke-width="1"><line x1="10" y1="30" x2="250" y2="30"/><line x1="10" y1="70" x2="250" y2="70"/><line x1="10" y1="110" x2="250" y2="110"/></g>
+              <path d="M10 120 L50 105 L90 112 L130 80 L170 88 L210 50 L250 38 L250 145 L10 145 Z" fill="url(#g)"/>
+              <path d="M10 120 L50 105 L90 112 L130 80 L170 88 L210 50 L250 38" stroke="#D97706" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+              <g fill="#fff" stroke="#D97706" stroke-width="2.5"><circle cx="50" cy="105" r="4"/><circle cx="130" cy="80" r="4"/><circle cx="210" cy="50" r="4"/><circle cx="250" cy="38" r="4"/></g>
+              <g font-size="9" fill="#B9A88C" font-weight="700"><text x="8" y="148">1日</text><text x="120" y="148">15日</text><text x="236" y="148">30日</text></g>
+            </svg>
+            <div class="legend"><span><i class="dot" style="background:#D97706"></i>资产走势</span></div>
+          </div>
+          <div class="listtitle">最近记录</div>
+          <div class="clay rec"><span>11月28日 <span class="m">· 加仓指数基金</span></span><span class="p">+¥320</span></div>
+          <div class="clay rec"><span>11月27日 <span class="m">· 定投</span></span><span class="p">+¥180</span></div>
+          <div class="clay rec"><span>11月26日 <span class="m">· 观望</span></span><span class="m">±¥0</span></div>
+          <div class="clay rec"><span>11月25日 <span class="m">· 调仓</span></span><span class="p">+¥95</span></div>
+        </div>
+        <div class="tabbar"><div class="tab"><span class="ti">🏠</span>今日</div><div class="tab on"><span class="ti">📊</span>统计</div><div class="tab"><span class="ti">🏆</span>成就</div><div class="tab"><span class="ti">⚙️</span>我的</div></div>
+      </div>
+      <div class="label">③ 统计页 · 收益曲线 + 复盘</div>
+    </div>
+
+    <!-- ============ 成就页 ============ -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>🔋 100%</span></div>
+        <div class="appbar">成就墙</div>
+        <div class="body">
+          <div class="clay lvl">
+            <div class="top"><span style="font-weight:900;font-size:15px">理财学徒 · Lv.3</span><span class="badge">⭐ 640 / 300</span></div>
+            <div class="bar"><i></i></div>
+            <div class="cap"><span>当前经验 640</span><span>距下一级 360</span></div>
+          </div>
+          <div class="listtitle">我的勋章</div>
+          <div class="badges">
+            <div class="clay bd got"><div class="bi">🐾</div><div class="bn">初次相遇</div><div class="bd2">完成第一笔记录</div></div>
+            <div class="clay bd got"><div class="bi">🔥</div><div class="bn">七日之约</div><div class="bd2">连续记录 7 天</div></div>
+            <div class="clay bd got"><div class="bi">📈</div><div class="bn">小小丰收</div><div class="bd2">累计收益为正</div></div>
+            <div class="clay bd"><div class="bi">📅</div><div class="bn">月度伙伴</div><div class="bd2">累计记录 30 天</div></div>
+          </div>
+          <div class="listtitle">养成小贴士</div>
+          <div class="clay cardpad" style="font-size:11px;color:var(--mutedInk);font-weight:700;line-height:1.7">
+            每天记一笔，小狗就长大一点。<br>连续打卡会点亮火焰，断签也没关系，<br>回来就好，慢慢来比较快 🌱
+          </div>
+        </div>
+        <div class="tabbar"><div class="tab"><span class="ti">🏠</span>今日</div><div class="tab"><span class="ti">📊</span>统计</div><div class="tab on"><span class="ti">🏆</span>成就</div><div class="tab"><span class="ti">⚙️</span>我的</div></div>
+      </div>
+      <div class="label">④ 成就页 · 等级 + 勋章墙</div>
+    </div>
+
+  </div>
+  <p class="note">以上为设计稿预览（HTML 视觉稿），实际 App 用 Flutter 自绘实现，图标为矢量、动效为原生编排。</p>
+<script>
+  // ?only=N 仅展示第 N 个界面，便于单屏导出（N=0..3）
+  var p = new URLSearchParams(location.search);
+  var only = p.get('only');
+  if (only !== null) {
+    document.querySelectorAll('.frame-wrap').forEach(function(el, i){
+      if (i !== Number(only)) el.style.display = 'none';
+    });
+    ['h1','.sub','.note'].forEach(function(s){ document.querySelector(s).style.display='none'; });
+    document.body.style.padding = '0';
+    document.body.style.background = '#FFF7E0';
+    document.querySelector('.gallery').style.gap = '0';
+    document.querySelector('.label').style.display = 'none';
+    var phone = document.querySelectorAll('.frame-wrap')[Number(only)].querySelector('.phone');
+    phone.style.margin = '0 auto';
+    phone.style.marginTop = '0';
+    phone.style.height = '720px';
+  }
+</script>
+</body>
+</html>
