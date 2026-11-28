@@ -31,7 +31,6 @@ class _TodayPageState extends State<TodayPage> {
 
   Future<void> _submit() async {
     final state = context.read<AppState>();
-    if (state.recordedToday) return;
 
     final assets = double.tryParse(_assetsController.text.trim()) ?? 0;
     final profit = double.tryParse(_profitController.text.trim()) ?? 0;
@@ -57,6 +56,7 @@ class _TodayPageState extends State<TodayPage> {
     final state = context.watch<AppState>();
     final dark = Theme.of(context).brightness == Brightness.dark;
     final recorded = state.recordedToday;
+    final todayCount = state.todayCount;
     final mood = recorded ? Mood.happy : Mood.content;
 
     return Stack(
@@ -73,9 +73,9 @@ class _TodayPageState extends State<TodayPage> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: AppTokens.space16, vertical: 4),
                     children: [
-                      _buildGarden(state, dark, mood),
+                      _buildGarden(state, dark, mood, todayCount),
                       const SizedBox(height: AppTokens.space8),
-                      _buildForm(state, dark, recorded),
+                      _buildForm(state, dark, recorded, todayCount),
                     ],
                   ),
                 ),
@@ -123,7 +123,7 @@ class _TodayPageState extends State<TodayPage> {
     );
   }
 
-  Widget _buildGarden(AppState state, bool dark, Mood mood) {
+  Widget _buildGarden(AppState state, bool dark, Mood mood, int todayCount) {
     return ClayCard(
       dark: dark,
       padding: const EdgeInsets.all(AppTokens.space8),
@@ -178,8 +178,8 @@ class _TodayPageState extends State<TodayPage> {
           ),
           const SizedBox(height: AppTokens.space8),
           Text(
-            state.recordedToday
-                ? '今天小家伙吃得很满足，明天再来吧 🐾'
+            todayCount > 0
+                ? '今天已经喂了 $todayCount 次，小家伙很满足 🐾'
                 : '小家伙摇着尾巴，等你来喂食 🐾',
             style: TextStyle(
               fontSize: 12,
@@ -192,10 +192,29 @@ class _TodayPageState extends State<TodayPage> {
     );
   }
 
-  Widget _buildForm(AppState state, bool dark, bool recorded) {
+  Widget _buildForm(AppState state, bool dark, bool recorded, int todayCount) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (recorded)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppTokens.space8),
+            child: Row(
+              children: [
+                Icon(Icons.local_fire_department_rounded,
+                    size: AppTokens.iconSm, color: const Color(0xFFF97316)),
+                const SizedBox(width: 6),
+                Text(
+                  '今日已投喂 $todayCount 次 · 还可以继续记',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: dark ? AppTokens.amberDark : AppTokens.amber,
+                  ),
+                ),
+              ],
+            ),
+          ),
         Row(
           children: [
             Expanded(
@@ -205,7 +224,7 @@ class _TodayPageState extends State<TodayPage> {
                 hint: '128,500',
                 icon: Icons.account_balance_wallet_rounded,
                 dark: dark,
-                enabled: !recorded,
+                enabled: true,
               ),
             ),
             const SizedBox(width: AppTokens.space12),
@@ -216,7 +235,7 @@ class _TodayPageState extends State<TodayPage> {
                 hint: '+ 320',
                 icon: Icons.trending_up_rounded,
                 dark: dark,
-                enabled: !recorded,
+                enabled: true,
               ),
             ),
           ],
@@ -231,36 +250,15 @@ class _TodayPageState extends State<TodayPage> {
           enabled: !recorded,
         ),
         const SizedBox(height: AppTokens.space16),
-        if (recorded)
-          ClayCard(
-            dark: dark,
-            color: dark ? AppTokens.darkCard : const Color(0xFFECFDF5),
-            padding: const EdgeInsets.symmetric(vertical: AppTokens.space16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.check_circle_rounded,
-                    size: AppTokens.iconMd,
-                    color: dark ? AppTokens.greenDark : AppTokens.healGreen),
-                const SizedBox(width: AppTokens.space8),
-                Text(
-                  '今天已喂过啦，明天见 🐾',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: dark ? AppTokens.greenDark : AppTokens.healGreen,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else
-          ClayButton(
-            label: '完成今日记录',
-            icon: Icons.pets_rounded,
-            dark: dark,
-            onPressed: _submit,
-          ),
+        ClayButton(
+          label: recorded ? '再喂一次 · 记一笔' : '完成今日记录',
+          icon: Icons.pets_rounded,
+          dark: dark,
+          background: recorded
+              ? (dark ? AppTokens.greenDark : AppTokens.healGreen)
+              : null,
+          onPressed: _submit,
+        ),
         const SizedBox(height: AppTokens.space8),
       ],
     );
