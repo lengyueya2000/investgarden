@@ -58,7 +58,7 @@ class UpdateService {
     required this.repo,
   });
 
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.1.0';
   static const String defaultOwner = 'lengyueya2000';
   static const String defaultRepo = 'investgarden';
 
