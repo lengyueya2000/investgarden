@@ -73,14 +73,19 @@ Set<String> applyDayCountBadges(Set<String> badges, int uniqueDays) {
   return result;
 }
 
-/// 今日是否已记录
-bool hasRecordedToday(List<InvestmentRecord> records, {DateTime? now}) {
+/// 今天的全部记录（一天可多次投喂）
+List<InvestmentRecord> recordsToday(List<InvestmentRecord> records,
+    {DateTime? now}) {
   final today = now ?? DateTime.now();
-  return records.any((r) {
+  return records.where((r) {
     final d = r.date;
     return d.year == today.year && d.month == today.month && d.day == today.day;
-  });
+  }).toList();
 }
+
+/// 今日是否已记录
+bool hasRecordedToday(List<InvestmentRecord> records, {DateTime? now}) =>
+    recordsToday(records, now: now).isNotEmpty;
 
 /// 累计收益
 double totalProfit(List<InvestmentRecord> records) =>
