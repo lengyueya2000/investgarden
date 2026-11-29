@@ -28,18 +28,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.investgarden.investgarden.model.RecordResult
-import com.investgarden.investgarden.ui.components.DogMood
 import com.investgarden.investgarden.ui.theme.LocalPalette
 import com.investgarden.investgarden.ui.theme.Tokens
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.random.Random
 
-/** 完成记录后的庆祝覆盖层：飘字 + 光晕 + 爪印粒子 + 摇尾小狗 + 温暖文案 */
+/** 完成记录后的庆祝覆盖层：飘字 + 光晕 + 温暖文案 */
 @Composable
 fun CelebrationOverlay(result: RecordResult, onDismiss: () -> Unit) {
     val p = LocalPalette.current
@@ -85,31 +79,6 @@ fun CelebrationOverlay(result: RecordResult, onDismiss: () -> Unit) {
             )
         }
 
-        // 爪印粒子
-        val particles = remember {
-            List(10) {
-                Particle(
-                    angle = Random.nextFloat() * 360f,
-                    distance = 90f + Random.nextFloat() * 70f,
-                    size = (10 + Random.nextFloat() * 10).dp,
-                )
-            }
-        }
-        particles.forEach { particle ->
-            val r = Math.toRadians(particle.angle.toDouble())
-            Spacer(
-                modifier = Modifier
-                    .size(particle.size)
-                    .graphicsLayer {
-                        translationX = (cos(r) * particle.distance).toFloat()
-                        translationY = (sin(r) * particle.distance).toFloat() - 40f
-                        alpha = 0.35f * floats[0].value
-                    }
-                    .clip(RoundedCornerShape(50))
-                    .background(p.honey),
-            )
-        }
-
         Column(
             modifier = Modifier
                 .scale(0.85f + cardAnim.value * 0.15f)
@@ -126,10 +95,8 @@ fun CelebrationOverlay(result: RecordResult, onDismiss: () -> Unit) {
                 FloatLine("连续 ${result.streak} 天", Color(0xFFEA580C), floats[2].value)
             }
             Spacer(Modifier.height(8.dp))
-            PetDog(modifier = Modifier.size(96.dp), mood = DogMood.Happy)
-            Spacer(Modifier.height(8.dp))
             Text(
-                if (result.todayCount > 1) "第 ${result.todayCount} 次投喂完成！" else "今天也喂过啦！",
+                if (result.todayCount > 1) "第 ${result.todayCount} 次记录完成！" else "今天也记过啦！",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = p.ink,
@@ -160,5 +127,3 @@ private fun FloatLine(text: String, color: Color, alpha: Float) {
         modifier = Modifier.alpha(alpha).graphicsLayer { translationY = -12f * alpha },
     )
 }
-
-private data class Particle(val angle: Float, val distance: Float, val size: androidx.compose.ui.unit.Dp)
