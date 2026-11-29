@@ -56,13 +56,15 @@ class Storage(context: Context) {
         get() = prefs.getLong(KEY_LAST_CHECK, 0L)
         set(value) { prefs.edit().putLong(KEY_LAST_CHECK, value).apply() }
 
-    var decor: Set<String>
-        get() = DecorCodec.decodeDecor(prefs.getString(KEY_DECOR, null))
-        set(value) { prefs.edit().putString(KEY_DECOR, DecorCodec.encodeDecor(value)).apply() }
+    /** 少女日常：食品库存（id -> 份数），由 PantryCodec 编解码 */
+    var pantry: Map<String, Int>
+        get() = PantryCodec.decodePantry(prefs.getString(KEY_PANTRY, null))
+        set(value) { prefs.edit().putString(KEY_PANTRY, PantryCodec.encodePantry(value)).apply() }
 
-    var layout: Map<String, String>
-        get() = DecorCodec.decodeLayout(prefs.getString(KEY_LAYOUT, null))
-        set(value) { prefs.edit().putString(KEY_LAYOUT, DecorCodec.encodeLayout(value)).apply() }
+    /** 少女日常：今日吃喝记录（日期串 + 杯数/份数），由 IntakeCodec 编解码 */
+    var intake: Intake
+        get() = IntakeCodec.decode(prefs.getString(KEY_INTAKE, null))
+        set(value) { prefs.edit().putString(KEY_INTAKE, IntakeCodec.encode(value)).apply() }
 
     companion object {
         private const val KEY_RECORDS = "ig_native_records"
@@ -71,8 +73,8 @@ class Storage(context: Context) {
         private const val KEY_REPO = "ig_native_repo_name"
         private const val KEY_AUTO_CHECK = "ig_native_auto_check"
         private const val KEY_LAST_CHECK = "ig_native_last_check"
-        private const val KEY_DECOR = "ig_native_decor"
-        private const val KEY_LAYOUT = "ig_native_layout"
+        private const val KEY_PANTRY = "ig_native_pantry"
+        private const val KEY_INTAKE = "ig_native_intake"
         const val DEFAULT_OWNER = "lengyueya2000"
         const val DEFAULT_REPO = "investgarden"
     }
