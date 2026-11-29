@@ -111,7 +111,7 @@ fun StatsPage(state: AppState) {
         Spacer(Modifier.height(8.dp))
         if (records.isEmpty()) {
             ClayCard {
-                Text("还没有记录，去今日页喂小狗吧 🐾", color = p.mutedInk, fontWeight = FontWeight.Bold,
+                Text("还没有记录，去今日页记一笔吧 🌱", color = p.mutedInk, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(16.dp))
             }
         } else {
