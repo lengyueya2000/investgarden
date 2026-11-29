@@ -8,10 +8,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,9 +31,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.investgarden.investgarden.ui.theme.LocalPalette
@@ -37,7 +45,7 @@ import com.investgarden.investgarden.ui.theme.Tokens
 fun ClayCard(
     modifier: Modifier = Modifier,
     raised: Boolean = false,
-    corner: androidx.compose.ui.unit.Dp = Tokens.Md,
+    corner: Dp = Tokens.Md,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalPalette.current
@@ -57,13 +65,15 @@ fun ClayCard(
     )
 }
 
-/** 黏土主按钮：按下缩放 0.96，不位移布局 */
+/** 黏土主按钮：可带图标、自定义背景，按下缩放 0.96 */
 @Composable
 fun ClayButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
+    background: Color? = null,
 ) {
     val p = LocalPalette.current
     var pressed by remember { mutableStateOf(false) }
@@ -72,15 +82,17 @@ fun ClayButton(
         animationSpec = tween(200),
         label = "press",
     )
-    val bg = if (enabled) p.primary else p.mutedInk.copy(alpha = 0.4f)
+    val bg = background ?: (if (enabled) p.primary else p.mutedInk.copy(alpha = 0.4f))
+    val fg = if (background == null) p.primaryOn else Color.White
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .shadow(10.dp, RoundedCornerShape(Tokens.Md), ambientColor = p.shadow, spotColor = p.shadow)
+            .shadow(if (pressed) 4.dp else 10.dp, RoundedCornerShape(Tokens.Md), ambientColor = p.shadow, spotColor = p.shadow)
             .clip(RoundedCornerShape(Tokens.Md))
             .background(bg)
+            .border(3.dp, p.border, RoundedCornerShape(Tokens.Md))
             .pointerInput(enabled) {
                 detectTapGestures(
                     onPress = {
@@ -95,14 +107,21 @@ fun ClayButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = p.primaryOn, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(text, color = fg, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+        }
     }
 }
 
-/** 胶囊信息 chip */
+/** 胶囊信息 chip（带图标） */
 @Composable
 fun ClayChip(
     text: String,
+    icon: ImageVector? = null,
     modifier: Modifier = Modifier,
     tint: Color? = null,
 ) {
@@ -114,14 +133,20 @@ fun ClayChip(
             .clip(RoundedCornerShape(50))
             .background(p.card)
             .border(2.dp, p.border, RoundedCornerShape(50))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = c, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = c, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(text, color = c, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+        }
     }
 }
 
-/** 一个简单的黏土风格开关行 */
+/** 黏土开关行 */
 @Composable
 fun ClayToggleRow(
     label: String,
@@ -140,10 +165,10 @@ fun ClayToggleRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        androidx.compose.material3.Switch(
+        Switch(
             checked = checked,
             onCheckedChange = onToggle,
-            colors = androidx.compose.material3.SwitchDefaults.colors(
+            colors = SwitchDefaults.colors(
                 checkedThumbColor = p.primaryOn,
                 checkedTrackColor = p.primary,
                 uncheckedTrackColor = p.muted,
@@ -151,5 +176,18 @@ fun ClayToggleRow(
             modifier = Modifier.align(Alignment.CenterEnd),
         )
         Text(label, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** 页面标题栏：左侧装饰图标 + 居中标题 */
+@Composable
+fun PageTitle(title: String, icon: ImageVector, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Box(
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = p.green, modifier = Modifier.size(26.dp).align(Alignment.CenterStart))
+        Text(title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = p.ink)
     }
 }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +29,7 @@ import com.investgarden.investgarden.state.AppState
 import com.investgarden.investgarden.ui.components.ClayButton
 import com.investgarden.investgarden.ui.components.ClayCard
 import com.investgarden.investgarden.ui.components.ClayToggleRow
+import com.investgarden.investgarden.ui.components.PageTitle
 import com.investgarden.investgarden.ui.theme.LocalPalette
 import kotlinx.coroutines.launch
 
@@ -44,8 +47,7 @@ fun ProfilePage(state: AppState, snackbar: SnackbarHostState) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text("我的", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = p.ink,
-            modifier = Modifier.align(Alignment.CenterHorizontally))
+        PageTitle("我的", Icons.Rounded.Settings)
         Spacer(Modifier.height(12.dp))
 
         ClayCard(raised = true) {

@@ -1,123 +1,179 @@
 package com.investgarden.investgarden.ui.components
 
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.rotate
-import kotlin.math.cos
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import kotlin.math.sin
 
-/** 手绘小狗，尾巴用 sin 摆动（不跳跃） */
+/** 宠物狗心情 */
+enum class DogMood { Hungry, Content, Happy }
+
+/**
+ * 黏土小狗：从 Flutter 版 _DogPainter 逐笔移植。
+ * 200 单位坐标系，居中绘制，带描边/阴影/垂耳/腮红/眯眼笑/舌头，原地摇尾不跳跃。
+ */
 @Composable
 fun PetDog(
     modifier: Modifier = Modifier,
-    happy: Boolean = false,
-    tailWag: Boolean = true,
+    mood: DogMood = DogMood.Content,
+    animate: Boolean = true,
+    dark: Boolean = false,
 ) {
     val infinite = rememberInfiniteTransition(label = "tail")
-    val phase by infinite.animateFloat(
+    val t by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase",
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Reverse),
+        label = "t",
     )
-    val amplitude = if (happy) 0.55f else 0.35f
-    val wag = if (tailWag) sin(phase * 2f * Math.PI.toFloat()) * amplitude else 0f
+    val phase = if (animate) t else 0f
+    val amplitude = if (mood == DogMood.Happy) 0.55f else 0.35f
+    val tailSwing = (sin(phase * 2f * Math.PI.toFloat()) * amplitude).toFloat()
 
     Canvas(modifier = modifier) {
-        drawDog(this, wag, happy)
+        drawDog(this, mood, tailSwing, dark)
     }
 }
 
-private fun drawDog(scope: DrawScope, wag: Float, happy: Boolean) {
+private fun drawDog(scope: DrawScope, mood: DogMood, tailSwing: Float, dark: Boolean) {
     scope.apply {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-        val bodyY = h * 0.72f
+        val u = minOf(size.width, size.height) / 200f
+        val coat = if (dark) Color(0xFFE8B96A) else Color(0xFFD9A441)
+        val lightCoat = Color(0xFFF6D9A0)
+        val earColor = Color(0xFFB87C2E)
+        val ink = Color(0xFF4A3320)
+        val outline = if (dark) Color(0xFF3A332B) else Color(0xFF8A5E22)
 
-        val fur = Color(0xFFD9A441)
-        val furDark = Color(0xFFB97C2B)
-        val furLight = Color(0xFFF1CE8A)
-        val ink = Color(0xFF4A3116)
-        val nose = Color(0xFF3A2410)
-        val blush = Color(0xFFF2A9A0)
+        fun clayShape(path: Path, color: Color) {
+            translate(0f, 2f * u) { drawPath(path, Color(0x33000000)) }
+            drawPath(path, color)
+            drawPath(path, outline, style = Stroke(width = 4f * u))
+        }
 
-        // 影子
-        drawOval(color = Color(0x1A000000), topLeft = Offset(cx - w * 0.26f, h * 0.9f), size = Size(w * 0.52f, h * 0.06f))
+        // Flutter 的 Rect.fromCenter(center, width, height) ——这里 cx/cy 是中心点
+        fun oval(cx: Float, cy: Float, w: Float, h: Float): Path = Path().apply {
+            addOval(Rect(Offset((cx - w / 2f) * u, (cy - h / 2f) * u), Size(w * u, h * u)))
+        }
 
-        // 尾巴（绕根部旋转摆动）
-        val tailBase = Offset(cx + w * 0.18f, bodyY - h * 0.06f)
-        rotate(degrees = wag * 35f, pivot = tailBase) {
-            val tp = Path().apply {
-                moveTo(tailBase.x, tailBase.y)
-                quadraticBezierTo(cx + w * 0.36f, bodyY - h * 0.22f, cx + w * 0.30f, bodyY - h * 0.34f)
-                quadraticBezierTo(cx + w * 0.42f, bodyY - h * 0.30f, cx + w * 0.38f, bodyY - h * 0.16f)
-                quadraticBezierTo(cx + w * 0.33f, bodyY - h * 0.06f, tailBase.x, tailBase.y)
+        translate(size.width / 2f, size.height / 2f) {
+            // 影子（中心 0,68）
+            drawOval(
+                color = Color(0x1F000000),
+                topLeft = Offset(-48f * u, 59f * u),
+                size = Size(96f * u, 18f * u),
+            )
+
+            // 尾巴（stroke，圆角）
+            val tail = Path().apply {
+                moveTo(46f * u, 20f * u)
+                quadraticBezierTo(
+                    78f * u, (10f + tailSwing * 30f) * u,
+                    70f * u, (-20f + tailSwing * 30f) * u,
+                )
+            }
+            drawPath(
+                tail, coat,
+                style = Stroke(width = 14f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+
+            // 身体
+            val body = Path().apply {
+                moveTo(-52f * u, 60f * u)
+                quadraticBezierTo(-60f * u, -8f * u, -20f * u, -18f * u)
+                quadraticBezierTo(30f * u, -28f * u, 52f * u, 10f * u)
+                quadraticBezierTo(66f * u, 60f * u, 30f * u, 66f * u)
                 close()
             }
-            drawPath(tp, furDark)
-        }
+            clayShape(body, coat)
 
-        // 身体
-        drawOval(color = fur, topLeft = Offset(cx - w * 0.22f, bodyY - h * 0.16f), size = Size(w * 0.44f, h * 0.34f))
-        // 肚子浅色
-        drawOval(color = furLight, topLeft = Offset(cx - w * 0.13f, bodyY + h * 0.02f), size = Size(w * 0.26f, h * 0.14f))
+            // 肚皮
+            val belly = Path().apply {
+                moveTo(-24f * u, 58f * u)
+                quadraticBezierTo(-28f * u, 14f * u, 4f * u, 10f * u)
+                quadraticBezierTo(34f * u, 16f * u, 30f * u, 58f * u)
+                close()
+            }
+            drawPath(belly, lightCoat)
 
-        // 前爪
-        drawOval(color = furLight, topLeft = Offset(cx - w * 0.16f, h * 0.86f), size = Size(w * 0.13f, h * 0.08f))
-        drawOval(color = furLight, topLeft = Offset(cx + w * 0.03f, h * 0.86f), size = Size(w * 0.13f, h * 0.08f))
+            // 脚
+            for (x in floatArrayOf(-30f, 22f)) clayShape(oval(x, 64f, 30f, 22f), lightCoat)
 
-        // 耳朵（垂耳）
-        drawOval(color = furDark, topLeft = Offset(cx - w * 0.31f, h * 0.30f), size = Size(w * 0.18f, h * 0.30f))
-        drawOval(color = furDark, topLeft = Offset(cx + w * 0.13f, h * 0.30f), size = Size(w * 0.18f, h * 0.30f))
+            // 头
+            clayShape(oval(-6f, -44f, 88f, 80f), coat)
 
-        // 头
-        drawOval(color = fur, topLeft = Offset(cx - w * 0.24f, h * 0.20f), size = Size(w * 0.48f, h * 0.44f))
-        // 脸部浅色区
-        drawOval(color = furLight, topLeft = Offset(cx - w * 0.15f, h * 0.36f), size = Size(w * 0.30f, h * 0.24f))
+            // 垂耳（Flutter: 从头侧 -52 处向外下方垂到 -30）
+            for (sign in floatArrayOf(-1f, 1f)) {
+                val ear = Path().apply {
+                    moveTo((-6f + sign * 30f) * u, -58f * u)
+                    quadraticBezierTo((-6f + sign * 54f) * u, -64f * u, (-6f + sign * 46f) * u, -30f * u)
+                    quadraticBezierTo((-6f + sign * 28f) * u, -34f * u, (-6f + sign * 30f) * u, -58f * u)
+                    close()
+                }
+                clayShape(ear, earColor)
+            }
 
-        // 腮红
-        drawOval(color = blush, topLeft = Offset(cx - w * 0.18f, h * 0.42f), size = Size(w * 0.09f, h * 0.05f))
-        drawOval(color = blush, topLeft = Offset(cx + w * 0.09f, h * 0.42f), size = Size(w * 0.09f, h * 0.05f))
+            // 口鼻（浅色区）
+            drawPath(oval(-6f, -30f, 44f, 30f), lightCoat)
 
-        // 眼睛：开心时眯成弯月，否则圆点
-        if (happy) {
-            drawArc(color = ink, startAngle = 200f, sweepAngle = 140f, useCenter = false,
-                topLeft = Offset(cx - w * 0.14f, h * 0.36f), size = Size(w * 0.10f, h * 0.06f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f))
-            drawArc(color = ink, startAngle = 200f, sweepAngle = 140f, useCenter = false,
-                topLeft = Offset(cx + w * 0.04f, h * 0.36f), size = Size(w * 0.10f, h * 0.06f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f))
-        } else {
-            drawCircle(color = ink, radius = w * 0.022f, center = Offset(cx - w * 0.09f, h * 0.40f))
-            drawCircle(color = ink, radius = w * 0.022f, center = Offset(cx + w * 0.09f, h * 0.40f))
-        }
+            // 腮红（Flutter: center (-34,-38)/(22,-38), 12x8）
+            for (x in floatArrayOf(-34f, 22f)) {
+                drawOval(Color(0x59F4728A), topLeft = Offset((x - 6f) * u, -42f * u), size = Size(12f * u, 8f * u))
+            }
 
-        // 鼻子
-        drawOval(color = nose, topLeft = Offset(cx - w * 0.035f, h * 0.47f), size = Size(w * 0.07f, h * 0.045f))
-        // 嘴
-        val mouth = Path().apply {
-            moveTo(cx, h * 0.515f)
-            quadraticBezierTo(cx - w * 0.03f, h * 0.55f, cx - w * 0.06f, h * 0.52f)
-            moveTo(cx, h * 0.515f)
-            quadraticBezierTo(cx + w * 0.03f, h * 0.55f, cx + w * 0.06f, h * 0.52f)
-        }
-        drawPath(mouth, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
-        if (happy) {
-            // 吐舌
-            drawOval(color = Color(0xFFEF8B92), topLeft = Offset(cx - w * 0.025f, h * 0.53f), size = Size(w * 0.05f, h * 0.05f))
+            // 鼻子（Flutter: center (-6,-38), 14x10）
+            drawOval(ink, topLeft = Offset(-13f * u, -43f * u), size = Size(14f * u, 10f * u))
+
+            // 眼睛（Flutter: center (x,-52), 8xh）
+            for (x in floatArrayOf(-26f, 14f)) {
+                if (mood == DogMood.Happy) {
+                    val arc = Path().apply {
+                        moveTo((x - 7f) * u, -52f * u)
+                        quadraticBezierTo(x * u, -60f * u, (x + 7f) * u, -52f * u)
+                    }
+                    drawPath(arc, ink, style = Stroke(width = 3f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                } else {
+                    val h = if (mood == DogMood.Hungry) 6f else 9f
+                    drawOval(ink, topLeft = Offset((x - 4f) * u, (-52f - h / 2f) * u), size = Size(8f * u, h * u))
+                }
+            }
+
+            // 嘴巴
+            val mouth = Path().apply {
+                moveTo(-6f * u, -32f * u)
+                lineTo(-6f * u, -26f * u)
+                quadraticBezierTo(-14f * u, -18f * u, -20f * u, -24f * u)
+            }
+            val mouth2 = Path().apply {
+                moveTo(-6f * u, -26f * u)
+                quadraticBezierTo(2f * u, -18f * u, 8f * u, -24f * u)
+            }
+            drawPath(mouth, ink, style = Stroke(width = 2.5f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawPath(mouth2, ink, style = Stroke(width = 2.5f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+
+            // 舌头（开心时）
+            if (mood == DogMood.Happy) {
+                drawRoundRect(
+                    color = Color(0xFFF4728A),
+                    topLeft = Offset(-12f * u, -25f * u),
+                    size = Size(12f * u, 10f * u),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f * u),
+                )
+            }
         }
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.investgarden.investgarden.model.RecordResult
+import com.investgarden.investgarden.ui.components.DogMood
 import com.investgarden.investgarden.ui.theme.LocalPalette
 import com.investgarden.investgarden.ui.theme.Tokens
 import kotlinx.coroutines.async
@@ -125,7 +126,7 @@ fun CelebrationOverlay(result: RecordResult, onDismiss: () -> Unit) {
                 FloatLine("连续 ${result.streak} 天", Color(0xFFEA580C), floats[2].value)
             }
             Spacer(Modifier.height(8.dp))
-            PetDog(modifier = Modifier.size(96.dp), happy = true)
+            PetDog(modifier = Modifier.size(96.dp), mood = DogMood.Happy)
             Spacer(Modifier.height(8.dp))
             Text(
                 if (result.todayCount > 1) "第 ${result.todayCount} 次投喂完成！" else "今天也喂过啦！",

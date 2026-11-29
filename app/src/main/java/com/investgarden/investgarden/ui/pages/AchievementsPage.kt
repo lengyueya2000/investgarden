@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.investgarden.investgarden.model.BADGES
 import com.investgarden.investgarden.state.AppState
 import com.investgarden.investgarden.ui.components.ClayCard
+import com.investgarden.investgarden.ui.components.PageTitle
 import com.investgarden.investgarden.ui.theme.LocalPalette
 
 @Composable
@@ -46,8 +48,7 @@ fun AchievementsPage(state: AppState) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text("成就墙", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = p.ink,
-            modifier = Modifier.align(Alignment.CenterHorizontally))
+        PageTitle("成就墙", Icons.Rounded.EmojiEvents)
         Spacer(Modifier.height(12.dp))
 
         // 等级经验卡

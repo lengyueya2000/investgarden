@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.investgarden.investgarden.state.AppState
 import com.investgarden.investgarden.ui.components.ClayCard
+import com.investgarden.investgarden.ui.components.PageTitle
 import com.investgarden.investgarden.ui.theme.LocalPalette
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -63,8 +66,7 @@ fun StatsPage(state: AppState) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text("投资统计", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = p.ink,
-            modifier = Modifier.align(Alignment.CenterHorizontally))
+        PageTitle("投资统计", Icons.Rounded.BarChart)
         Spacer(Modifier.height(12.dp))
 
         // 摘要卡
