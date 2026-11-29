@@ -30,7 +30,7 @@ class UpdateService(
     private val repo: String,
 ) {
     companion object {
-        const val APP_VERSION = "2.0.5"
+        const val APP_VERSION = "2.0.6"
     }
 
     suspend fun check(): Pair<UpdateCheckResult, UpdateInfo?> = withContext(Dispatchers.IO) {
