@@ -8,10 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Weekend
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -37,8 +37,8 @@ import com.investgarden.investgarden.state.AppState
 import com.investgarden.investgarden.ui.components.CelebrationOverlay
 import com.investgarden.investgarden.ui.components.UpdateDialog
 import com.investgarden.investgarden.ui.pages.AchievementsPage
+import com.investgarden.investgarden.ui.pages.GirlPage
 import com.investgarden.investgarden.ui.pages.ProfilePage
-import com.investgarden.investgarden.ui.pages.RoomPage
 import com.investgarden.investgarden.ui.pages.StatsPage
 import com.investgarden.investgarden.ui.pages.TodayPage
 import com.investgarden.investgarden.ui.theme.LocalPalette
@@ -63,7 +63,7 @@ fun MainScreen(state: AppState) {
         Tab("今日", Icons.Filled.Home),
         Tab("统计", Icons.Filled.BarChart),
         Tab("成就", Icons.Filled.EmojiEvents),
-        Tab("小屋", Icons.Filled.Weekend),
+        Tab("日常", Icons.Filled.Cake),
         Tab("我的", Icons.Filled.Settings),
     )
 
@@ -99,7 +99,7 @@ fun MainScreen(state: AppState) {
                     0 -> TodayPage(state, onCelebrate = { celebration = it })
                     1 -> StatsPage(state)
                     2 -> AchievementsPage(state)
-                    3 -> RoomPage(state, snackbar)
+                    3 -> GirlPage(state, snackbar)
                     4 -> ProfilePage(state, snackbar)
                 }
             }
