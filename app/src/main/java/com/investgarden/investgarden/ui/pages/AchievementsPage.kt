@@ -123,7 +123,7 @@ fun AchievementsPage(state: AppState) {
         Spacer(Modifier.height(8.dp))
         ClayCard {
             Text(
-                "每天记一笔，小狗就长大一点。\n连续打卡会点亮火焰，断签也没关系，回来就好，慢慢来比较快 🌱",
+                "每天记一笔，小屋就丰富一点。\n连续打卡会点亮火焰，断签也没关系，回来就好，慢慢来比较快 🌱",
                 color = p.ink, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(16.dp),
             )
         }
