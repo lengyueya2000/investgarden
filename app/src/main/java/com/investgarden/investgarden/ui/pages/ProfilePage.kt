@@ -79,7 +79,7 @@ fun ProfilePage(state: AppState, snackbar: SnackbarHostState) {
                     checking = false
                     val msg = when (result) {
                         UpdateCheckResult.AVAILABLE -> "发现新版本 ${info?.version}"
-                        UpdateCheckResult.UP_TO_DATE -> "已是最新版本 🐾"
+                        UpdateCheckResult.UP_TO_DATE -> "已是最新版本 🌱"
                         UpdateCheckResult.NO_SOURCE -> "未配置更新源"
                         UpdateCheckResult.FAILED -> "检查失败，请检查网络"
                     }
