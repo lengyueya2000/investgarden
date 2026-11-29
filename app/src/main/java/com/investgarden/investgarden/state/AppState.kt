@@ -7,13 +7,15 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.investgarden.investgarden.data.Intake
 import com.investgarden.investgarden.data.Storage
 import com.investgarden.investgarden.data.UpdateCheckResult
 import com.investgarden.investgarden.data.UpdateInfo
 import com.investgarden.investgarden.data.UpdateService
 import com.investgarden.investgarden.logic.EXP_PER_RECORD
-import com.investgarden.investgarden.logic.RoomCatalog
-import com.investgarden.investgarden.logic.RoomRules
+import com.investgarden.investgarden.logic.GirlRules
+import com.investgarden.investgarden.logic.TreatCatalog
+import com.investgarden.investgarden.logic.TreatCategory
 import com.investgarden.investgarden.logic.applyDayCountBadges
 import com.investgarden.investgarden.logic.COINS_PER_RECORD
 import com.investgarden.investgarden.logic.applyRecord
@@ -27,20 +29,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 /** 下载状态：null=空闲；否则为进度百分比或错误信息 */
 data class DownloadState(val downloading: Boolean, val percent: Int, val error: String? = null)
 
-/** 购买家具的结果：ok 表示是否成功，message 为给用户的提示 */
+/** 购买食品的结果：ok 表示是否成功，message 为给用户的提示 */
 data class BuyResult(val ok: Boolean, val message: String)
 
+/** 喂食结果：ok 是否成功，expression 少女表情，routineDone 今日喝+吃是否均达成 */
+data class FeedResult(
+    val ok: Boolean,
+    val message: String,
+    val expression: String,
+    val routineDone: Boolean,
+)
+
 private val WARM_MESSAGES = listOf(
-    "今天也为小屋添了一笔，花园也跟着热闹起来 🌱",
-    "又和用户一起走了一天，稳稳的感觉真好",
-    "记录不是负担，是给未来的自己留的一盏灯",
-    "小屋又丰富了一点，明天也来坐坐吧",
-    "你和记录都更稳了一点，继续慢慢来",
+    "今天也记了一笔，攒下的金币够她喝杯热可可了 ☕",
+    "又认真走了一天，泡杯茶陪她慢慢歇会儿吧",
+    "记录不是负担，是给未来的自己留的一杯甜",
+    "今天的努力换来了金币，给她带份小甜点吧 🍰",
+    "你和她都更稳了一点，明天也来一起喝杯奶茶吧",
 )
 
 class AppState(private val storage: Storage, private val context: Context) : ViewModel() {
@@ -53,18 +67,29 @@ class AppState(private val storage: Storage, private val context: Context) : Vie
     private val _autoCheck = MutableStateFlow(storage.autoCheck)
     val autoCheck: StateFlow<Boolean> = _autoCheck.asStateFlow()
 
-    private val _decor = MutableStateFlow(storage.decor)
-    val decor: StateFlow<Set<String>> = _decor.asStateFlow()
-    private val _layout = MutableStateFlow(storage.layout)
-    val layout: StateFlow<Map<String, String>> = _layout.asStateFlow()
+    // ---- 少女日常 ----
+    private val _pantry = MutableStateFlow(storage.pantry)
+    val pantry: StateFlow<Map<String, Int>> = _pantry.asStateFlow()
+
+    private val _intake = MutableStateFlow(storage.intake)
+    val intake: StateFlow<Intake> = _intake.asStateFlow()
 
     init {
-        // 仅当家具与摆位都为空时才赠送初始地毯，避免覆盖用户已有的摆放
-        if (_decor.value.isEmpty() && _layout.value.isEmpty()) {
-            _decor.value = setOf("rug")
-            _layout.value = mapOf("floor_1" to "rug")
-            storage.decor = _decor.value
-            storage.layout = _layout.value
+        // 首次判定必须在任何日期重置写入之前取值：库存为空且 intake 日期为空才赠送初始饮品与点心。
+        val firstRun = storage.pantry.isEmpty() && storage.intake.date.isBlank()
+
+        // 今日日期串（本地时区）；非当天或空日期一律重置并持久化。
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        if (_intake.value.date.isBlank() || _intake.value.date != today) {
+            val reset = Intake(today, 0, 0)
+            _intake.value = reset
+            storage.intake = reset
+        }
+
+        if (firstRun) {
+            val gift = mapOf("boba" to 1, "cookie" to 1)
+            _pantry.value = gift
+            storage.pantry = gift
         }
     }
 
@@ -177,53 +202,51 @@ class AppState(private val storage: Storage, private val context: Context) : Vie
         _autoCheck.value = value
     }
 
-    // ---- 装扮小屋 ----
+    // ---- 少女日常：商店与喂食 ----
 
-    fun buyFurniture(id: String): BuyResult {
-        val item = RoomCatalog.byId(id) ?: return BuyResult(false, "家具不存在")
-        if (id in _decor.value) return BuyResult(false, "已经拥有这件家具")
-        if (_profile.value.coins < item.price) return BuyResult(false, "金币不够，继续记录攒金币吧")
-        val slot = RoomRules.firstEmptySlot(item.category, _layout.value)
-            ?: return BuyResult(false, "该类摆位已满，先移除一件吧")
+    /** 用金币购买一份饮料/美食，成功后扣币、库存 +1，并同步 Storage。 */
+    fun buyTreat(id: String): BuyResult {
+        val item = TreatCatalog.byId(id) ?: return BuyResult(false, "商品不存在")
+        if (_profile.value.coins < item.price) {
+            return BuyResult(false, "金币不够，继续记录攒金币吧")
+        }
         val p = _profile.value.copy(coins = _profile.value.coins - item.price)
         _profile.value = p
         storage.profile = p
-        _decor.value = _decor.value + id
-        _layout.value = _layout.value + (slot to id)
-        storage.decor = _decor.value
-        storage.layout = _layout.value
-        return BuyResult(true, "买到了${item.name}，已摆进小屋")
+        val next = _pantry.value.toMutableMap().apply { this[id] = (this[id] ?: 0) + 1 }
+        _pantry.value = next
+        storage.pantry = next
+        return BuyResult(true, "买到了${item.name}，已放进库存")
     }
 
-    fun placeOwnedFurniture(id: String): Boolean {
-        val item = RoomCatalog.byId(id) ?: return false
-        if (id !in _decor.value) return false
-        if (_layout.value.values.contains(id)) return false
-        val slot = RoomRules.firstEmptySlot(item.category, _layout.value) ?: return false
-        _layout.value = _layout.value + (slot to id)
-        storage.layout = _layout.value
-        return true
-    }
-
-    fun moveFurniture(fromSlot: String, toSlot: String): Boolean {
-        if (!RoomRules.canMove(fromSlot, toSlot)) return false
-        val id = _layout.value[fromSlot] ?: return false
-        if (toSlot in _layout.value) return false
-        val next = _layout.value.toMutableMap().apply {
-            remove(fromSlot)
-            put(toSlot, id)
+    /** 从库存喂一份食品给少女：库存 -1、今日对应计数 +1，返回表情与日常达成状态。 */
+    fun feedTreat(id: String): FeedResult {
+        val item = TreatCatalog.byId(id) ?: return FeedResult(false, "库存里没有这份，先去商店买吧", "calm", false)
+        val count = _pantry.value[id] ?: 0
+        if (count <= 0) {
+            return FeedResult(false, "库存里没有这份，先去商店买吧", "calm", false)
         }
-        _layout.value = next
-        storage.layout = next
-        return true
-    }
+        val nextPantry = _pantry.value.toMutableMap().apply {
+            if (count <= 1) remove(id) else this[id] = count - 1
+        }
+        _pantry.value = nextPantry
+        storage.pantry = nextPantry
 
-    fun removeFurniture(slot: String): Boolean {
-        if (slot !in _layout.value) return false
-        val next = _layout.value.toMutableMap().apply { remove(slot) }
-        _layout.value = next
-        storage.layout = next
-        return true
+        val current = _intake.value
+        val nextIntake = if (item.category == TreatCategory.DRINK) {
+            current.copy(drinks = current.drinks + 1)
+        } else {
+            current.copy(foods = current.foods + 1)
+        }
+        _intake.value = nextIntake
+        storage.intake = nextIntake
+
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val recent = if (item.category == TreatCategory.DRINK) "drink" else "food"
+        val expression = GirlRules.expressionFor(hour, recent)
+        val routineDone = GirlRules.isRoutineDone(nextIntake.drinks, nextIntake.foods)
+        val verb = if (item.category == TreatCategory.DRINK) "喝了" else "吃了"
+        return FeedResult(true, "少女${verb}${item.name}，心情不错", expression, routineDone)
     }
 
     /** 记录一笔投资，返回结算结果用于庆祝动画 */
