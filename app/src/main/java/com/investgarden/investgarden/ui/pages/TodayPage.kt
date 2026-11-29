@@ -67,10 +67,13 @@ fun TodayPage(state: AppState, onCelebrate: (RecordResult) -> Unit) {
     val mood = if (recorded) DogMood.Happy else DogMood.Content
     val dark = profile.darkMode
 
-    val latestAssets = records.firstOrNull()?.assets ?: 0.0
-    var assets by remember { mutableStateOf(if (latestAssets > 0) latestAssets.toLong().toString() else "") }
+    // 当前资产 = 上次资产 + 本次盈亏，随收益输入实时变化
+    val baseAssets = records.firstOrNull()?.assets ?: 0.0
     var profit by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    val currentProfit = profit.trim().trimStart('+').trim().toDoubleOrNull() ?: 0.0
+    val assetsValue = baseAssets + currentProfit
+    val assetsDisplay = if (assetsValue % 1.0 == 0.0) assetsValue.toLong().toString() else assetsValue.toString()
 
     Column(
         modifier = Modifier
@@ -155,8 +158,8 @@ fun TodayPage(state: AppState, onCelebrate: (RecordResult) -> Unit) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LabeledField("当前资产 (¥)", assets, { assets = it }, "128,500", Icons.Filled.AccountBalanceWallet,
-                Modifier.weight(1f))
+            LabeledField("当前资产 (¥)", assetsDisplay, {}, assetsDisplay, Icons.Filled.AccountBalanceWallet,
+                Modifier.weight(1f), readOnly = true)
             LabeledField("今日盈亏 (¥)", profit, { profit = it }, "+ 320", Icons.Filled.TrendingUp,
                 Modifier.weight(1f))
         }
@@ -170,10 +173,8 @@ fun TodayPage(state: AppState, onCelebrate: (RecordResult) -> Unit) {
             icon = Icons.Filled.Pets,
             background = if (recorded) (if (dark) Color(0xFF34D399) else Color(0xFF059669)) else null,
             onClick = {
-                val a = assets.toDoubleOrNull() ?: 0.0
-                val pr = profit.toDoubleOrNull() ?: 0.0
-                val result = state.addRecord(a, pr, note.trim())
-                assets = if (a > 0) a.toLong().toString() else ""
+                val pr = profit.trim().trimStart('+').trim().toDoubleOrNull() ?: 0.0
+                val result = state.addRecord(assetsValue, pr, note.trim())
                 profit = ""
                 note = ""
                 onCelebrate(result)
@@ -191,6 +192,7 @@ private fun LabeledField(
     hint: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
 ) {
     val p = LocalPalette.current
     Column(modifier = modifier) {
@@ -199,8 +201,16 @@ private fun LabeledField(
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
+            readOnly = readOnly,
+            enabled = !readOnly,
             placeholder = { Text(hint, color = p.mutedInk.copy(alpha = 0.5f)) },
-            leadingIcon = { Icon(icon, contentDescription = null, tint = p.mutedInk, modifier = Modifier.size(20.dp)) },
+            leadingIcon = {
+                Icon(
+                    icon, contentDescription = null,
+                    tint = if (readOnly) p.primary else p.mutedInk,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = if (label.contains("¥")) KeyboardType.Decimal else KeyboardType.Text),
@@ -210,6 +220,8 @@ private fun LabeledField(
                 unfocusedBorderColor = p.border,
                 focusedContainerColor = p.muted,
                 unfocusedContainerColor = p.muted,
+                disabledContainerColor = p.muted,
+                disabledTextColor = if (readOnly) p.primary else p.ink,
                 focusedTextColor = p.ink,
                 unfocusedTextColor = p.ink,
             ),
