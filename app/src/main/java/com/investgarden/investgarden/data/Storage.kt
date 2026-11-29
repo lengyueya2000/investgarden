@@ -56,6 +56,14 @@ class Storage(context: Context) {
         get() = prefs.getLong(KEY_LAST_CHECK, 0L)
         set(value) { prefs.edit().putLong(KEY_LAST_CHECK, value).apply() }
 
+    var decor: Set<String>
+        get() = DecorCodec.decodeDecor(prefs.getString(KEY_DECOR, null))
+        set(value) { prefs.edit().putString(KEY_DECOR, DecorCodec.encodeDecor(value)).apply() }
+
+    var layout: Map<String, String>
+        get() = DecorCodec.decodeLayout(prefs.getString(KEY_LAYOUT, null))
+        set(value) { prefs.edit().putString(KEY_LAYOUT, DecorCodec.encodeLayout(value)).apply() }
+
     companion object {
         private const val KEY_RECORDS = "ig_native_records"
         private const val KEY_PROFILE = "ig_native_profile"
@@ -63,6 +71,8 @@ class Storage(context: Context) {
         private const val KEY_REPO = "ig_native_repo_name"
         private const val KEY_AUTO_CHECK = "ig_native_auto_check"
         private const val KEY_LAST_CHECK = "ig_native_last_check"
+        private const val KEY_DECOR = "ig_native_decor"
+        private const val KEY_LAYOUT = "ig_native_layout"
         const val DEFAULT_OWNER = "lengyueya2000"
         const val DEFAULT_REPO = "investgarden"
     }
