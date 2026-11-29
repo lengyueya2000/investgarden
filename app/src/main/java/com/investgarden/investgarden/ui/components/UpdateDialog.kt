@@ -86,7 +86,7 @@ fun UpdateDialog(
                     }
                     TextButton(onClick = onDownload) {
                         Text(
-                            if (downloadState.error != null) "重试下载" else "下载并安装",
+                            if (downloadState.error != null) "重试打开" else "浏览器下载",
                             color = p.primary,
                             fontWeight = FontWeight.Bold,
                         )
