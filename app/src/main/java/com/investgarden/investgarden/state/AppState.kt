@@ -117,6 +117,29 @@ class AppState(private val storage: Storage, private val context: Context) : Vie
         return result
     }
 
+    /**
+     * 跳转浏览器下载：先把 asset 端点解析成可达的 CDN 直链，再用浏览器打开。
+     * 解析失败时回退到 api.github.com 的 asset 端点。
+     */
+    fun openInBrowser(info: UpdateInfo) {
+        _downloadState.value = DownloadState(true, 0)
+        viewModelScope.launch {
+            val service = buildUpdateService()
+            val resolved = service.resolveDownloadUrl(info.assetId, storage.repoOwner, storage.repoName)
+            _downloadState.value = DownloadState(false, 0)
+            val url = resolved ?: "https://api.github.com/repos/${storage.repoOwner}/${storage.repoName}/releases/assets/${info.assetId}"
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                dismissUpdate()
+            } catch (_: Exception) {
+                _downloadState.value = DownloadState(false, 0, "无法打开浏览器，请安装浏览器后重试")
+            }
+        }
+    }
+
     fun setDarkMode(value: Boolean) {
         val p = _profile.value.copy(darkMode = value)
         _profile.value = p
