@@ -4,28 +4,35 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** 来自 GitHub Release 的更新信息 */
+/** 涓嬭浇杩涘害鍥炶皟锛?宸蹭笅杞藉瓧鑺? 鎬诲瓧鑺? */
+typealias DownloadProgress = (Long, Long) -> Unit
+
+/** 鏉ヨ嚜 GitHub Release 鐨勬洿鏂颁俊鎭?*/
 data class UpdateInfo(
     val version: String,
     val tagName: String,
     val changelog: String,
     val downloadUrl: String,
+    /** GitHub asset 鏁板瓧 id锛岀敤浜庤蛋 api.github.com 涓嬭浇锛堢粫寮€鍥藉唴涓嶅彲杈剧殑 github.com 缃戦〉锛?*/
+    val assetId: Long = 0L,
 )
 
 enum class UpdateCheckResult { AVAILABLE, UP_TO_DATE, NO_SOURCE, FAILED }
 
-/** 通过 GitHub Releases API 检测最新版本（系统 HttpURLConnection，零第三方依赖） */
+/** 閫氳繃 GitHub Releases API 妫€娴嬫渶鏂扮増鏈紙绯荤粺 HttpURLConnection锛岄浂绗笁鏂逛緷璧栵級 */
 class UpdateService(
     private val currentVersion: String,
     private val owner: String,
     private val repo: String,
 ) {
     companion object {
-        const val APP_VERSION = "2.0.1"
+        const val APP_VERSION = "2.0.2"
     }
 
     suspend fun check(): Pair<UpdateCheckResult, UpdateInfo?> = withContext(Dispatchers.IO) {
@@ -60,17 +67,21 @@ class UpdateService(
         val tag = json.optString("tag_name", "")
         val assets = json.optJSONArray("assets")
         var download = ""
+        var assetId = 0L
         if (assets != null) {
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
                 val name = a.optString("name", "").lowercase()
                 if (name.endsWith(".apk")) {
                     download = a.optString("browser_download_url", "")
+                    assetId = a.optLong("id", 0L)
                     break
                 }
             }
             if (download.isEmpty() && assets.length() > 0) {
-                download = assets.getJSONObject(0).optString("browser_download_url", "")
+                val a = assets.getJSONObject(0)
+                download = a.optString("browser_download_url", "")
+                assetId = a.optLong("id", 0L)
             }
         }
         return UpdateInfo(
@@ -78,10 +89,50 @@ class UpdateService(
             tagName = tag,
             changelog = json.optString("body", ""),
             downloadUrl = download,
+            assetId = assetId,
         )
     }
 
-    /** 语义化版本比较，供测试与内部使用 */
+    /**
+     * 涓嬭浇 APK 鍒?[outFile]銆傝蛋 api.github.com asset 绔偣 + application/octet-stream锛?     * HttpURLConnection 鑷姩璺熼殢 302 鍒?release-assets.githubusercontent.com锛堝浗鍐呭彲杈撅級锛?     * 褰诲簳缁曞紑涓嶅彲杈剧殑 github.com 涓嬭浇椤点€?     */
+    suspend fun downloadApk(assetId: Long, owner: String, repo: String, outFile: File, onProgress: DownloadProgress): Boolean =
+        withContext(Dispatchers.IO) {
+            if (assetId <= 0L) return@withContext false
+            val url = URL("https://api.github.com/repos/$owner/$repo/releases/assets/$assetId")
+            var conn: HttpURLConnection? = null
+            try {
+                conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "GET"
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Accept", "application/octet-stream")
+                conn.setRequestProperty("User-Agent", "InvestGarden-Android")
+                conn.instanceFollowRedirects = true
+                if (conn.responseCode != 200) return@withContext false
+                val total = conn.contentLength.toLong()
+                var downloaded = 0L
+                conn.inputStream.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            output.write(buf, 0, n)
+                            downloaded += n
+                            onProgress(downloaded, total)
+                        }
+                    }
+                }
+                return@withContext outFile.length() > 0L
+            } catch (_: Exception) {
+                outFile.delete()
+                return@withContext false
+            } finally {
+                conn?.disconnect()
+            }
+        }
+
+    /** 璇箟鍖栫増鏈瘮杈冿紝渚涙祴璇曚笌鍐呴儴浣跨敤 */
     fun isNewer(remote: String): Boolean {
         val cur = parseNumbers(currentVersion)
         val rem = parseNumbers(remote)
@@ -98,3 +149,5 @@ class UpdateService(
         part.filter { it.isDigit() }.toIntOrNull() ?: 0
     }
 }
+
+

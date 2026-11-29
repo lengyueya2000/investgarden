@@ -49,6 +49,7 @@ fun MainScreen(state: AppState) {
     val snackbar = remember { SnackbarHostState() }
     val profile by state.profile.collectAsState()
     val updateInfo by state.updateEvent.collectAsState()
+    val downloadState by state.downloadState.collectAsState()
 
     var tab by remember { mutableStateOf(0) }
     var celebration by remember { mutableStateOf<RecordResult?>(null) }
@@ -107,7 +108,8 @@ fun MainScreen(state: AppState) {
         updateInfo?.let { info ->
             UpdateDialog(
                 info = info,
-                onDownload = { state.openDownload(info); state.dismissUpdate() },
+                downloadState = downloadState,
+                onDownload = { state.downloadAndInstall(info) },
                 onDismiss = { state.dismissUpdate() },
             )
         }

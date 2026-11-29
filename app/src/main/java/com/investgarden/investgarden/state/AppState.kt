@@ -3,6 +3,7 @@ package com.investgarden.investgarden.state
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -23,7 +24,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.UUID
+
+/** 下载状态：null=空闲；否则为进度百分比或错误信息 */
+data class DownloadState(val downloading: Boolean, val percent: Int, val error: String? = null)
 
 private val WARM_MESSAGES = listOf(
     "今天也为小家伙加了餐，它摇着尾巴谢谢你 🐾",
@@ -52,6 +57,46 @@ class AppState(private val storage: Storage, private val context: Context) : Vie
     fun dismissUpdate() { _updateEvent.value = null }
     fun showUpdateDialog(info: UpdateInfo) { _updateEvent.value = info }
 
+    private val _downloadState = MutableStateFlow(DownloadState(false, 0))
+    val downloadState: StateFlow<DownloadState> = _downloadState.asStateFlow()
+
+    /**
+     * 下载并安装更新：走 api.github.com asset 端点（国内可达），不依赖 github.com 网页。
+     */
+    fun downloadAndInstall(info: UpdateInfo) {
+        if (_downloadState.value.downloading) return
+        _downloadState.value = DownloadState(true, 0)
+        viewModelScope.launch {
+            val file = File(context.cacheDir, "update-${info.version}.apk")
+            val ok = buildUpdateService().downloadApk(
+                assetId = info.assetId,
+                owner = storage.repoOwner,
+                repo = storage.repoName,
+                outFile = file,
+                onProgress = { done, total ->
+                    val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                    _downloadState.value = DownloadState(true, pct)
+                },
+            )
+            if (!ok) {
+                _downloadState.value = DownloadState(false, 0, "下载失败，请检查网络后重试")
+                return@launch
+            }
+            _downloadState.value = DownloadState(false, 100)
+            try {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val install = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(install)
+            } catch (_: Exception) {
+                _downloadState.value = DownloadState(false, 0, "无法打开安装界面")
+            }
+        }
+    }
+
     fun buildUpdateService() = UpdateService(UpdateService.APP_VERSION, storage.repoOwner, storage.repoName)
 
     /** 启动自动检查：仅当开启且距上次 > 24h */
@@ -70,14 +115,6 @@ class AppState(private val storage: Storage, private val context: Context) : Vie
         val result = buildUpdateService().check()
         storage.lastCheck = System.currentTimeMillis()
         return result
-    }
-
-    fun openDownload(info: UpdateInfo) {
-        if (info.downloadUrl.isBlank()) return
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
     }
 
     fun setDarkMode(value: Boolean) {
