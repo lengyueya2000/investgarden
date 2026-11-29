@@ -12,6 +12,8 @@ import com.investgarden.investgarden.data.UpdateCheckResult
 import com.investgarden.investgarden.data.UpdateInfo
 import com.investgarden.investgarden.data.UpdateService
 import com.investgarden.investgarden.logic.EXP_PER_RECORD
+import com.investgarden.investgarden.logic.RoomCatalog
+import com.investgarden.investgarden.logic.RoomRules
 import com.investgarden.investgarden.logic.applyDayCountBadges
 import com.investgarden.investgarden.logic.COINS_PER_RECORD
 import com.investgarden.investgarden.logic.applyRecord
@@ -30,12 +32,15 @@ import java.util.UUID
 /** 下载状态：null=空闲；否则为进度百分比或错误信息 */
 data class DownloadState(val downloading: Boolean, val percent: Int, val error: String? = null)
 
+/** 购买家具的结果：ok 表示是否成功，message 为给用户的提示 */
+data class BuyResult(val ok: Boolean, val message: String)
+
 private val WARM_MESSAGES = listOf(
-    "今天也为小家伙加了餐，它摇着尾巴谢谢你 🐾",
+    "今天也为小屋添了一笔，花园也跟着热闹起来 🌱",
     "又和用户一起走了一天，稳稳的感觉真好",
     "记录不是负担，是给未来的自己留的一盏灯",
-    "小家伙吃得好开心，明天也要来哦",
-    "你和小狗都更稳了一点，继续慢慢来",
+    "小屋又丰富了一点，明天也来坐坐吧",
+    "你和记录都更稳了一点，继续慢慢来",
 )
 
 class AppState(private val storage: Storage, private val context: Context) : ViewModel() {
@@ -47,6 +52,21 @@ class AppState(private val storage: Storage, private val context: Context) : Vie
 
     private val _autoCheck = MutableStateFlow(storage.autoCheck)
     val autoCheck: StateFlow<Boolean> = _autoCheck.asStateFlow()
+
+    private val _decor = MutableStateFlow(storage.decor)
+    val decor: StateFlow<Set<String>> = _decor.asStateFlow()
+    private val _layout = MutableStateFlow(storage.layout)
+    val layout: StateFlow<Map<String, String>> = _layout.asStateFlow()
+
+    init {
+        // 仅当家具与摆位都为空时才赠送初始地毯，避免覆盖用户已有的摆放
+        if (_decor.value.isEmpty() && _layout.value.isEmpty()) {
+            _decor.value = setOf("rug")
+            _layout.value = mapOf("floor_1" to "rug")
+            storage.decor = _decor.value
+            storage.layout = _layout.value
+        }
+    }
 
     val todayCount: Int get() = recordsTodayCount(_records.value)
     val uniqueDaysCount: Int get() = uniqueDays(_records.value)
@@ -155,6 +175,55 @@ class AppState(private val storage: Storage, private val context: Context) : Vie
     fun setAutoCheck(value: Boolean) {
         storage.autoCheck = value
         _autoCheck.value = value
+    }
+
+    // ---- 装扮小屋 ----
+
+    fun buyFurniture(id: String): BuyResult {
+        val item = RoomCatalog.byId(id) ?: return BuyResult(false, "家具不存在")
+        if (id in _decor.value) return BuyResult(false, "已经拥有这件家具")
+        if (_profile.value.coins < item.price) return BuyResult(false, "金币不够，继续记录攒金币吧")
+        val slot = RoomRules.firstEmptySlot(item.category, _layout.value)
+            ?: return BuyResult(false, "该类摆位已满，先移除一件吧")
+        val p = _profile.value.copy(coins = _profile.value.coins - item.price)
+        _profile.value = p
+        storage.profile = p
+        _decor.value = _decor.value + id
+        _layout.value = _layout.value + (slot to id)
+        storage.decor = _decor.value
+        storage.layout = _layout.value
+        return BuyResult(true, "买到了${item.name}，已摆进小屋")
+    }
+
+    fun placeOwnedFurniture(id: String): Boolean {
+        val item = RoomCatalog.byId(id) ?: return false
+        if (id !in _decor.value) return false
+        if (_layout.value.values.contains(id)) return false
+        val slot = RoomRules.firstEmptySlot(item.category, _layout.value) ?: return false
+        _layout.value = _layout.value + (slot to id)
+        storage.layout = _layout.value
+        return true
+    }
+
+    fun moveFurniture(fromSlot: String, toSlot: String): Boolean {
+        if (!RoomRules.canMove(fromSlot, toSlot)) return false
+        val id = _layout.value[fromSlot] ?: return false
+        if (toSlot in _layout.value) return false
+        val next = _layout.value.toMutableMap().apply {
+            remove(fromSlot)
+            put(toSlot, id)
+        }
+        _layout.value = next
+        storage.layout = next
+        return true
+    }
+
+    fun removeFurniture(slot: String): Boolean {
+        if (slot !in _layout.value) return false
+        val next = _layout.value.toMutableMap().apply { remove(slot) }
+        _layout.value = next
+        storage.layout = next
+        return true
     }
 
     /** 记录一笔投资，返回结算结果用于庆祝动画 */
