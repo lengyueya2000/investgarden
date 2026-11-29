@@ -109,7 +109,7 @@ fun MainScreen(state: AppState) {
             UpdateDialog(
                 info = info,
                 downloadState = downloadState,
-                onDownload = { state.downloadAndInstall(info) },
+                onDownload = { state.openInBrowser(info) },
                 onDismiss = { state.dismissUpdate() },
             )
         }
