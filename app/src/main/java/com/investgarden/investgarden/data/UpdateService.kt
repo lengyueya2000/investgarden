@@ -3,36 +3,34 @@ package com.investgarden.investgarden.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** 涓嬭浇杩涘害鍥炶皟锛?宸蹭笅杞藉瓧鑺? 鎬诲瓧鑺? */
+/** 下载进度回调：(已下载字节, 总字节) */
 typealias DownloadProgress = (Long, Long) -> Unit
 
-/** 鏉ヨ嚜 GitHub Release 鐨勬洿鏂颁俊鎭?*/
+/** 来自 GitHub Release 的更新信息 */
 data class UpdateInfo(
     val version: String,
     val tagName: String,
     val changelog: String,
     val downloadUrl: String,
-    /** GitHub asset 鏁板瓧 id锛岀敤浜庤蛋 api.github.com 涓嬭浇锛堢粫寮€鍥藉唴涓嶅彲杈剧殑 github.com 缃戦〉锛?*/
+    /** GitHub asset 数字 id，用于走 api.github.com 下载（绕开国内不可达的 github.com 网页） */
     val assetId: Long = 0L,
 )
 
 enum class UpdateCheckResult { AVAILABLE, UP_TO_DATE, NO_SOURCE, FAILED }
 
-/** 閫氳繃 GitHub Releases API 妫€娴嬫渶鏂扮増鏈紙绯荤粺 HttpURLConnection锛岄浂绗笁鏂逛緷璧栵級 */
+/** 通过 GitHub Releases API 检测最新版本（系统 HttpURLConnection，零第三方依赖） */
 class UpdateService(
     private val currentVersion: String,
     private val owner: String,
     private val repo: String,
 ) {
     companion object {
-        const val APP_VERSION = "2.0.3"
+        const val APP_VERSION = "2.0.4"
     }
 
     suspend fun check(): Pair<UpdateCheckResult, UpdateInfo?> = withContext(Dispatchers.IO) {
@@ -94,7 +92,37 @@ class UpdateService(
     }
 
     /**
-     * 涓嬭浇 APK 鍒?[outFile]銆傝蛋 api.github.com asset 绔偣 + application/octet-stream锛?     * HttpURLConnection 鑷姩璺熼殢 302 鍒?release-assets.githubusercontent.com锛堝浗鍐呭彲杈撅級锛?     * 褰诲簳缁曞紑涓嶅彲杈剧殑 github.com 涓嬭浇椤点€?     */
+     * 解析 APK 真实下载直链：请求 asset API（octet-stream），跟随 302 到
+     * release-assets.githubusercontent.com（国内可达），返回最终 URL 供浏览器下载。
+     * 只建立连接取重定向地址，不读取文件内容，因此很快。
+     */
+    suspend fun resolveDownloadUrl(assetId: Long, owner: String, repo: String): String? =
+        withContext(Dispatchers.IO) {
+            if (assetId <= 0L) return@withContext null
+            val url = URL("https://api.github.com/repos/$owner/$repo/releases/assets/$assetId")
+            var conn: HttpURLConnection? = null
+            try {
+                conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "GET"
+                conn.connectTimeout = 15000
+                conn.readTimeout = 15000
+                conn.setRequestProperty("Accept", "application/octet-stream")
+                conn.setRequestProperty("User-Agent", "InvestGarden-Android")
+                conn.instanceFollowRedirects = true
+                if (conn.responseCode != 200) return@withContext null
+                return@withContext conn.url.toString()
+            } catch (_: Exception) {
+                return@withContext null
+            } finally {
+                conn?.disconnect()
+            }
+        }
+
+    /**
+     * 下载 APK 到 [outFile]。走 api.github.com asset 端点 + application/octet-stream，
+     * HttpURLConnection 自动跟随 302 到 release-assets.githubusercontent.com（国内可达），
+     * 彻底绕开不可达的 github.com 下载页。
+     */
     suspend fun downloadApk(assetId: Long, owner: String, repo: String, outFile: File, onProgress: DownloadProgress): Boolean =
         withContext(Dispatchers.IO) {
             if (assetId <= 0L) return@withContext false
@@ -132,7 +160,7 @@ class UpdateService(
             }
         }
 
-    /** 璇箟鍖栫増鏈瘮杈冿紝渚涙祴璇曚笌鍐呴儴浣跨敤 */
+    /** 语义化版本比较，供测试与内部使用 */
     fun isNewer(remote: String): Boolean {
         val cur = parseNumbers(currentVersion)
         val rem = parseNumbers(remote)
@@ -149,5 +177,3 @@ class UpdateService(
         part.filter { it.isDigit() }.toIntOrNull() ?: 0
     }
 }
-
-
