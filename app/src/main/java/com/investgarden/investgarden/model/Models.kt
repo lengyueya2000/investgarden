@@ -20,9 +20,17 @@ data class InvestRecord(
     }
 
     companion object {
+        /** 缺失/非法日期的固定哨兵值：0L（1970-01-01），不会随读取时间变化。 */
+        const val MISSING_DATE: Long = 0L
+
+        /**
+         * 从 JSON 还原记录。缺失或非法的 `date` 一律使用固定哨兵 [MISSING_DATE]（0L），
+         * 而不是 System.currentTimeMillis()：后者会让损坏的旧记录每次读取都被重新"盖章"为当天，
+         * 使数据看起来每天都更新、掩盖真实损坏并污染按日期的统计。
+         */
         fun fromJson(o: JSONObject): InvestRecord = InvestRecord(
             id = o.optString("id", ""),
-            dateMillis = o.optLong("date", System.currentTimeMillis()),
+            dateMillis = o.optLong("date", MISSING_DATE),
             assets = o.optDouble("assets", 0.0),
             profit = o.optDouble("profit", 0.0),
             note = o.optString("note", ""),
@@ -53,7 +61,8 @@ data class Profile(
     val darkMode: Boolean = false,
 ) {
     val expToNext: Int get() = level * 100
-    val levelProgress: Float get() = if (expToNext == 0) 0f else (exp % expToNext) / expToNext.toFloat()
+    /** 先钳制 exp，避免损坏数据（exp 超出升级阈值）取模后进度条回绕到 0。 */
+    val levelProgress: Float get() = if (expToNext == 0) 0f else (exp.coerceAtMost(expToNext) % expToNext) / expToNext.toFloat()
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("level", level)

@@ -106,7 +106,7 @@ fun MainScreen(state: AppState) {
         }
 
         celebration?.let { result ->
-            CelebrationOverlay(result = result, onDismiss = { celebration = null })
+            CelebrationOverlay(result = result, soundOn = profile.soundOn, onDismiss = { celebration = null })
         }
 
         updateInfo?.let { info ->

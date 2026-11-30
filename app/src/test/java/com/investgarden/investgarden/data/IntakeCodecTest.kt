@@ -33,6 +33,20 @@ class IntakeCodecTest {
     }
 
     @Test
+    fun `invalid date shape returns empty reset intake`() {
+        // 评审 B3：非 8 位 yyyyMMdd（及兼容的 yyyy-MM-dd）形状的垃圾日期一律畸形
+        assertEquals(Intake("", 0, 0), IntakeCodec.decode("garbage,1,2"))
+        assertEquals(Intake("", 0, 0), IntakeCodec.decode("1234,1,2"))
+        assertEquals(Intake("", 0, 0), IntakeCodec.decode(" ,1,2"))
+        assertEquals(Intake("", 0, 0), IntakeCodec.decode("2026/11/29,1,2"))
+    }
+
+    @Test
+    fun `compact 8 digit date is accepted`() {
+        assertEquals(Intake("20261129", 1, 2), IntakeCodec.decode("20261129,1,2"))
+    }
+
+    @Test
     fun `negative counts clamp to zero`() {
         assertEquals(Intake("2026-11-29", 0, 0), IntakeCodec.decode("2026-11-29,-3,-5"))
         assertEquals(Intake("2026-11-29", 0, 2), IntakeCodec.decode("2026-11-29,-3,2"))

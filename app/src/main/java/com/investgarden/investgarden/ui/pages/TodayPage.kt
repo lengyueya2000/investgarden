@@ -46,21 +46,37 @@ import com.investgarden.investgarden.ui.components.ClayChip
 import com.investgarden.investgarden.ui.components.PageTitle
 import com.investgarden.investgarden.ui.theme.LocalPalette
 
+/** 只接受普通十进制数字：可选单个 +/- 前缀与小数点，逗号、单独符号、空白均视为无效。 */
+private fun parseProfit(raw: String): Double? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    val digits = if (trimmed.startsWith('+') || trimmed.startsWith('-')) trimmed.drop(1) else trimmed
+    if (digits.isEmpty() || digits.count { it == '.' } > 1) return null
+    if (!digits.all { it.isDigit() || it == '.' }) return null
+    return trimmed.toDoubleOrNull()
+}
+
 @Composable
 fun TodayPage(state: AppState, onCelebrate: (RecordResult) -> Unit) {
-    val p = LocalPalette.current
     val profile by state.profile.collectAsState()
     val records by state.records.collectAsState()
     val count = state.todayCount
     val recorded = count > 0
     val dark = profile.darkMode
 
-    // 当前资产 = 上次资产 + 本次盈亏，随收益输入实时变化
     val baseAssets = records.firstOrNull()?.assets ?: 0.0
-    var profit by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    val currentProfit = profit.trim().trimStart('+').trim().toDoubleOrNull() ?: 0.0
-    val assetsValue = baseAssets + currentProfit
+    // 草稿放在 AppState：切 tab 后返回仍保留，成功提交后由 addRecord 清空。
+    var profit by remember { mutableStateOf(state.draftProfit) }
+    var note by remember { mutableStateOf(state.draftNote) }
+    val updateDraft = { p: String, n: String ->
+        profit = p
+        note = n
+        state.draftProfit = p
+        state.draftNote = n
+    }
+    val parsedProfit = parseProfit(profit)
+    val assetsValue = baseAssets + (parsedProfit ?: 0.0)
+    val profitInvalid = profit.isNotBlank() && parsedProfit == null
 
     Column(
         modifier = Modifier
@@ -93,23 +109,30 @@ fun TodayPage(state: AppState, onCelebrate: (RecordResult) -> Unit) {
             Spacer(Modifier.height(8.dp))
         }
 
-        LabeledField("今日盈亏 (¥)", profit, { profit = it }, "+ 输入盈亏", Icons.Filled.TrendingUp,
-            Modifier.fillMaxWidth())
+        LabeledField("今日盈亏 (¥)", profit, { updateDraft(it, note) }, "+ 输入盈亏", Icons.Filled.TrendingUp,
+            Modifier.fillMaxWidth(), KeyboardType.Decimal)
+        if (profitInvalid) {
+            Spacer(Modifier.height(4.dp))
+            Text("请输入有效数字", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                color = Color(0xFFE5484D), modifier = Modifier.padding(start = 4.dp))
+        }
         Spacer(Modifier.height(12.dp))
-        LabeledField("今日小结", note, { note = it }, "写点什么给未来的自己…", Icons.Filled.EditNote,
-            Modifier.fillMaxWidth())
+        LabeledField("今日小结", note, { updateDraft(profit, it) }, "写点什么给未来的自己…", Icons.Filled.EditNote,
+            Modifier.fillMaxWidth(), KeyboardType.Text)
         Spacer(Modifier.height(16.dp))
 
         ClayButton(
             text = if (recorded) "再记一笔" else "完成今日记录",
             icon = Icons.Filled.Add,
-            background = if (recorded) (if (dark) Color(0xFF34D399) else Color(0xFF059669)) else null,
+            enabled = parsedProfit != null,
+            background = if (recorded && parsedProfit != null) (if (dark) Color(0xFF34D399) else Color(0xFF059669)) else null,
             onClick = {
-                val pr = profit.trim().trimStart('+').trim().toDoubleOrNull() ?: 0.0
-                val result = state.addRecord(assetsValue, pr, note.trim())
-                profit = ""
-                note = ""
-                onCelebrate(result)
+                parseProfit(profit)?.let { pr ->
+                    val result = state.addRecord(assetsValue, pr, note.trim())
+                    profit = ""
+                    note = ""
+                    onCelebrate(result)
+                }
             },
         )
         Spacer(Modifier.height(16.dp))
@@ -124,7 +147,7 @@ private fun LabeledField(
     hint: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    readOnly: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     val p = LocalPalette.current
     Column(modifier = modifier) {
@@ -133,19 +156,17 @@ private fun LabeledField(
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
-            readOnly = readOnly,
-            enabled = !readOnly,
             placeholder = { Text(hint, color = p.mutedInk.copy(alpha = 0.5f)) },
             leadingIcon = {
                 Icon(
                     icon, contentDescription = null,
-                    tint = if (readOnly) p.primary else p.mutedInk,
+                    tint = p.mutedInk,
                     modifier = Modifier.size(20.dp),
                 )
             },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = if (label.contains("¥")) KeyboardType.Decimal else KeyboardType.Text),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = p.primary,
@@ -153,7 +174,6 @@ private fun LabeledField(
                 focusedContainerColor = p.muted,
                 unfocusedContainerColor = p.muted,
                 disabledContainerColor = p.muted,
-                disabledTextColor = if (readOnly) p.primary else p.ink,
                 focusedTextColor = p.ink,
                 unfocusedTextColor = p.ink,
             ),

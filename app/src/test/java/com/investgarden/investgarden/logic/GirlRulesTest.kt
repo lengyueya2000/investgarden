@@ -22,6 +22,16 @@ class GirlRulesTest {
     }
 
     @Test
+    fun `sleep hour boundaries are correct`() {
+        // Sleepy window is hour <= 6 or hour >= 22.
+        assertEquals("sleepy", GirlRules.expressionFor(0, null))
+        assertEquals("sleepy", GirlRules.expressionFor(5, null))
+        assertEquals("calm", GirlRules.expressionFor(21, null))
+        assertEquals("sleepy", GirlRules.expressionFor(22, null))
+        assertEquals("sleepy", GirlRules.expressionFor(23, null))
+    }
+
+    @Test
     fun `daytime without recent treat is calm`() {
         assertEquals("calm", GirlRules.expressionFor(12, null))
         assertEquals("calm", GirlRules.expressionFor(7, null))

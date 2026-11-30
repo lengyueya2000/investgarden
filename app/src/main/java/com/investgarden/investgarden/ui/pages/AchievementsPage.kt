@@ -17,7 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -82,7 +82,7 @@ fun AchievementsPage(state: AppState) {
 
         // 勋章 2x2
         val iconFor = mapOf(
-            "first" to Icons.Filled.Pets,
+            "first" to Icons.Filled.Star,
             "streak7" to Icons.Filled.Whatshot,
             "profit" to Icons.Filled.TrendingUp,
             "days30" to Icons.Filled.CalendarMonth,
@@ -104,7 +104,7 @@ fun AchievementsPage(state: AppState) {
                                 ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(iconFor[badge.id] ?: Icons.Filled.Pets, contentDescription = badge.name,
+                                Icon(iconFor[badge.id] ?: Icons.Filled.Star, contentDescription = badge.name,
                                     tint = tint, modifier = Modifier.size(32.dp))
                             }
                             Spacer(Modifier.height(8.dp))

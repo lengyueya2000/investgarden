@@ -51,8 +51,10 @@ val LightPalette = Palette(
     border = Color(0xFFFAEEE1),
     ink = Color(0xFF0F172A),
     mutedInk = Color(0xFF475569),
-    primary = Color(0xFFD97706),
+    // 深琥珀：对 #FFFFFF ≈5.09:1、对 bg #FFFBEB ≈4.91:1，满足 13sp 文字的 4.5:1
+    primary = Color(0xFFA85A00),
     primaryOn = Color(0xFFFFFFFF),
+    // 亮琥珀保留作装饰色，不参与正文对比度
     honey = Color(0xFFF59E0B),
     green = Color(0xFF059669),
     muted = Color(0xFFFCF6F0),
@@ -77,6 +79,13 @@ val DarkPalette = Palette(
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
 
+// 主题感知错误色：作为本地常量，不扩展 Palette 数据类，避免影响其他调用方。
+// 亮色 #B3261E 对白底 ≈6.54:1；暗色 #FFB4AB 对暗底 ≈10.08:1。
+private val ErrorLight = Color(0xFFB3261E)
+private val OnErrorLight = Color(0xFFFFFFFF)
+private val ErrorDark = Color(0xFFFFB4AB)
+private val OnErrorDark = Color(0xFF1F1B16)
+
 private val AppTypography = Typography(
     headlineLarge = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 38.sp),
     headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp),
@@ -95,6 +104,8 @@ private val AppShapes = Shapes(
 @Composable
 fun InvestGardenTheme(dark: Boolean, content: @Composable () -> Unit) {
     val palette = if (dark) DarkPalette else LightPalette
+    // 补齐 M3 组件（SnackbarHost / FilterChip 等）所需的颜色角色，
+    // 全部由现有 Palette 映射，保证与黏土配色一致。
     val scheme = if (dark) darkColorScheme(
         primary = palette.primary,
         onPrimary = palette.primaryOn,
@@ -103,6 +114,14 @@ fun InvestGardenTheme(dark: Boolean, content: @Composable () -> Unit) {
         onBackground = palette.ink,
         surface = palette.card,
         onSurface = palette.ink,
+        error = ErrorDark,
+        onError = OnErrorDark,
+        surfaceVariant = palette.muted,
+        onSurfaceVariant = palette.mutedInk,
+        outline = palette.mutedInk,
+        inverseSurface = palette.ink,
+        inverseOnSurface = palette.card,
+        surfaceTint = palette.primary,
     ) else lightColorScheme(
         primary = palette.primary,
         onPrimary = palette.primaryOn,
@@ -111,6 +130,14 @@ fun InvestGardenTheme(dark: Boolean, content: @Composable () -> Unit) {
         onBackground = palette.ink,
         surface = palette.card,
         onSurface = palette.ink,
+        error = ErrorLight,
+        onError = OnErrorLight,
+        surfaceVariant = palette.muted,
+        onSurfaceVariant = palette.mutedInk,
+        outline = palette.mutedInk,
+        inverseSurface = palette.ink,
+        inverseOnSurface = palette.card,
+        surfaceTint = palette.primary,
     )
     CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(

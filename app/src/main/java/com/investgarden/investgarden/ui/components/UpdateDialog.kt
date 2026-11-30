@@ -38,13 +38,15 @@ fun UpdateDialog(
     onDismiss: () -> Unit,
 ) {
     val p = LocalPalette.current
-    BasicAlertDialog(onDismissRequest = { if (!downloadState.downloading) onDismiss() }) {
+    // 下载中也允许关闭：下载任务由 AppState 持有，关掉对话框不会中断检查流程
+    BasicAlertDialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .padding(16.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(p.card)
-                .padding(20.dp),
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
             Text("发现新版本 v${info.version}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = p.ink)
             Spacer(Modifier.height(12.dp))
@@ -75,6 +77,11 @@ fun UpdateDialog(
                     trackColor = p.muted,
                 )
                 Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.align(Alignment.End)) {
+                    TextButton(onClick = onDismiss) {
+                        Text("取消下载", color = p.mutedInk)
+                    }
+                }
             } else {
                 if (downloadState.error != null) {
                     Text(downloadState.error!!, fontSize = 12.sp, color = Color(0xFFDC2626))

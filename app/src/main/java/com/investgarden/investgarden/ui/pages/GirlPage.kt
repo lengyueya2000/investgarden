@@ -3,8 +3,8 @@ package com.investgarden.investgarden.ui.pages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,13 +26,13 @@ import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,7 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +56,7 @@ import com.investgarden.investgarden.ui.components.GirlCanvas
 import com.investgarden.investgarden.ui.components.PageTitle
 import com.investgarden.investgarden.ui.theme.LocalPalette
 import com.investgarden.investgarden.ui.theme.Tokens
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -70,26 +72,32 @@ fun GirlPage(state: AppState, snackbar: SnackbarHostState) {
 
     var category by remember { mutableStateOf(TreatCategory.DRINK) }
 
-    // 视觉反馈专用：Intake 只存杯数/份数，这里记录本次会话喂过的 treat id（最多 4 件摆上桌）。
-    val todayItems = remember { mutableStateListOf<String>() }
+    // 今日摆上桌的 treat id（最多 4 件）由 AppState 统一持有，跨重组/跨天重置保持一致。
+    val todayItems by state.todayItems.collectAsState()
 
-    // 基础表情只由进入页面时的时段决定；喂食反馈是 UI 瞬态状态，不写入 ViewModel。
-    val baseExpression = remember {
-        GirlRules.expressionFor(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), null)
+    // 基础表情由当前时段决定；超过 22:00 后每次反馈结束都重新计算，避免停在旧时段。
+    var baseExpression by remember {
+        mutableStateOf(GirlRules.expressionFor(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), null))
     }
     var expression by remember { mutableStateOf(baseExpression) }
     var floatLabel by remember { mutableStateOf<String?>(null) }
     var feedback by remember { mutableStateOf(0) }
 
-    // 每次喂食自增，重启动画计时：约 2.2s 后清除浮动文字并恢复基础表情。
+    // 每次喂食自增，重启动画计时：约 2.2s 后清除浮动文字并恢复实时基础表情。
     LaunchedEffect(feedback) {
         if (feedback == 0) return@LaunchedEffect
         delay(2200)
         floatLabel = null
+        baseExpression = GirlRules.expressionFor(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), null)
         expression = baseExpression
     }
 
-    fun notify(msg: String) { scope.launch { snackbar.showSnackbar(msg) } }
+    // 连点时取消上一条 Snackbar 协程，避免多条提示堆叠、旧提示遮挡新提示。
+    var snackJob: Job? = null
+    fun notify(msg: String) {
+        snackJob?.cancel()
+        snackJob = scope.launch { snackbar.showSnackbar(msg) }
+    }
 
     fun feed(id: String) {
         val result = state.feedTreat(id)
@@ -97,10 +105,6 @@ fun GirlPage(state: AppState, snackbar: SnackbarHostState) {
             notify(result.message)
             return
         }
-        // 桌上最多摆 4 件，超出时移除最早的一件。
-        if (todayItems.size >= 4) todayItems.removeAt(0)
-        todayItems.add(id)
-
         val treat = TreatCatalog.byId(id)
         floatLabel = if (treat?.category == TreatCategory.DRINK) "+1 杯" else "+1 份"
         // 达成今日日常时， wow 优先展示片刻，随后由 LaunchedEffect 恢复基础表情。
@@ -128,10 +132,13 @@ fun GirlPage(state: AppState, snackbar: SnackbarHostState) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(260.dp)
-                    .pointerInput(Unit) {
-                        detectTapGestures(onTap = { notify("从库存点一份喂给她吧") })
-                    }
+                    .aspectRatio(360f / 260f)
+                    .semantics { contentDescription = "少女房间场景" }
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClickLabel = "轻点场景，从库存点一份喂给她",
+                    ) { notify("从库存点一份喂给她吧") }
             ) {
                 GirlCanvas(expression = expression, todayItems = todayItems)
                 floatLabel?.let { label ->
@@ -140,7 +147,12 @@ fun GirlPage(state: AppState, snackbar: SnackbarHostState) {
                         color = p.green,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(p.card.copy(alpha = 0.85f))
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -198,7 +210,8 @@ fun GirlPage(state: AppState, snackbar: SnackbarHostState) {
                             .clip(RoundedCornerShape(Tokens.Sm))
                             .background(p.card)
                             .border(2.dp, p.border, RoundedCornerShape(Tokens.Sm))
-                            .clickable { feed(id) }
+                            .semantics { contentDescription = "${treat.name}，库存 $count" }
+                            .clickable(onClickLabel = "喂食${treat.name}，库存 $count") { feed(id) }
                             .padding(6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -257,13 +270,16 @@ fun GirlPage(state: AppState, snackbar: SnackbarHostState) {
             items(TreatCatalog.byCategory(category), key = { it.id }) { item ->
                 val affordable = profile.coins >= item.price
                 val shape = RoundedCornerShape(Tokens.Sm)
+                val description = "购买${item.name}，${item.price}金币" +
+                    if (affordable) "" else "，金币不足"
                 Box(
                     modifier = Modifier
                         .size(112.dp, 80.dp)
                         .clip(shape)
                         .background(if (affordable) p.card else p.muted)
                         .border(2.dp, p.border, shape)
-                        .then(if (affordable) Modifier.clickable {
+                        .semantics { contentDescription = description }
+                        .then(if (affordable) Modifier.clickable(onClickLabel = description) {
                             val result = state.buyTreat(item.id)
                             notify(result.message)
                         } else Modifier)
@@ -280,7 +296,7 @@ fun GirlPage(state: AppState, snackbar: SnackbarHostState) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "${item.price} 金币",
-                            color = if (affordable) p.green else Color(0xFFE5484D),
+                            color = if (affordable) p.green else MaterialTheme.colorScheme.error,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                         )

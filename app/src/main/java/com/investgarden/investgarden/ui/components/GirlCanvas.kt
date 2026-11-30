@@ -1,8 +1,8 @@
 package com.investgarden.investgarden.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -13,10 +13,21 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
 import com.investgarden.investgarden.logic.TreatCatalog
 import com.investgarden.investgarden.logic.TreatCategory
 import com.investgarden.investgarden.ui.theme.LocalPalette
+
+/** 场景虚拟画幅宽高比：宽随父容器，高依比例推导，避免平板宽屏拉伸。 */
+private const val SCENE_ASPECT = 360f / 260f
+
+/** 合法表情集合（未知表情归一到 calm），提到绘制 lambda 之外避免每次重组分配。 */
+private val VALID_EXPRESSIONS = setOf("calm", "drink", "eat", "wow", "sleepy")
+
+/** 两眼相对脸中心的偏移系数（-1 / +1），复用常量避免每次绘制创建新 List。 */
+private val EYE_SIDES = listOf(-1f, 1f)
+
+/** 出现黄色四角闪光的表情（喝 / 吃 / 惊喜）。 */
+private val SPARKLE_EXPRESSIONS = setOf("drink", "eat", "wow")
 
 /**
  * 少女的日常 · 场景 Canvas（黏土风，亮/暗自适应）。
@@ -40,7 +51,7 @@ fun GirlCanvas(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(260.dp)
+            .aspectRatio(SCENE_ASPECT)
     ) {
         val w = size.width
         val h = size.height
@@ -88,7 +99,10 @@ private data class SceneColors(
     val straw: Color,
     val pearl: Color,
     val plate: Color,
-)
+) {
+    /** 书架上三本书的颜色，随场景实例在顶层创建一次，避免每次绘制重新分配 List。 */
+    val bookColors: List<Color> = listOf(bookPurple, bookPink, bookMint)
+}
 
 private val LightScene = SceneColors(
     wall = Color(0xFFFDE9E7),
@@ -211,8 +225,7 @@ private fun DrawScope.drawShelf(w: Float, h: Float, c: SceneColors) {
     // 三本彩色小书（紫色 / 粉色 / 薄荷）立在架子上方
     val bw = w * 0.032f
     val bh = h * 0.075f
-    val bookColors = listOf(c.bookPurple, c.bookPink, c.bookMint)
-    bookColors.forEachIndexed { i, bc ->
+    c.bookColors.forEachIndexed { i, bc ->
         drawRoundRect(
             bc,
             Offset(sx + sw * 0.12f + i * (bw + h * 0.012f), sy - bh),
@@ -289,7 +302,7 @@ private fun DrawScope.drawTableAndItems(
 private fun DrawScope.drawGirl(w: Float, h: Float, expression: String, c: SceneColors) {
     // 未知表情统一归一到 calm：否则眼睛会走 else（困倦）分支而嘴巴走 else（calm）分支，
     // 产生"困倦眼 + 微笑嘴"的混合表情。对外仍保留 expression 参数名（Task 5 按名调用）。
-    val expr = if (expression in setOf("calm", "drink", "eat", "wow", "sleepy")) expression else "calm"
+    val expr = if (expression in VALID_EXPRESSIONS) expression else "calm"
     val gx = w * 0.28f
     val floorY = h * 0.70f
 
@@ -387,6 +400,13 @@ private fun DrawScope.drawGirl(w: Float, h: Float, expression: String, c: SceneC
     drawOval(c.bow, Offset(bx + lobeW * 0.45f, by - lobeH / 2f), Size(lobeW, lobeH))
     drawCircle(c.bowCenter, h * 0.018f, Offset(bx, by))
 
+    // 喝 / 吃 / 惊喜：头侧两颗小星星（蜂蜜黄四角闪光），暗色主题用同色保持可读。
+    if (expr in SPARKLE_EXPRESSIONS) {
+        val sparkleY = faceCy - faceH * 0.52f
+        drawSparkle(Offset(gx - faceW * 0.88f, sparkleY), h * 0.030f, c.sun)
+        drawSparkle(Offset(bx + lobeW * 1.75f, sparkleY - h * 0.01f), h * 0.020f, c.sun)
+    }
+
     // ---- 五官 ----
     val eyeY = faceCy + faceH * 0.09f
     val eyeDx = faceW * 0.27f
@@ -399,7 +419,8 @@ private fun DrawScope.drawGirl(w: Float, h: Float, expression: String, c: SceneC
     val ewS = ew * scaleEye
     val ehS = eh * scaleEye
 
-    for (ex in listOf(gx - eyeDx, gx + eyeDx)) {
+    for (side in EYE_SIDES) {
+        val ex = gx + side * eyeDx
         // 细眉
         drawLine(
             c.brow,
@@ -512,6 +533,22 @@ private fun DrawScope.drawGirl(w: Float, h: Float, expression: String, c: SceneC
         "drink" -> drawCup(gx + w * 0.15f, floorY - h * 0.02f, h * 0.19f, "boba", c)
         "eat" -> drawFood(gx + w * 0.15f, floorY - h * 0.02f, h * 0.16f, "cake", c)
     }
+}
+
+/* -------------------------------------------------------------- 装饰绘制 */
+
+/** 四角小闪光：由中心向上下左右四个尖端画出内凹的星形。 */
+private fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
+    val inner = radius * 0.22f
+    val path = Path().apply {
+        moveTo(center.x, center.y - radius)
+        quadraticTo(center.x + inner, center.y - inner, center.x + radius, center.y)
+        quadraticTo(center.x + inner, center.y + inner, center.x, center.y + radius)
+        quadraticTo(center.x - inner, center.y + inner, center.x - radius, center.y)
+        quadraticTo(center.x - inner, center.y - inner, center.x, center.y - radius)
+        close()
+    }
+    drawPath(path, color)
 }
 
 /* -------------------------------------------------------------- 小图标绘制 */

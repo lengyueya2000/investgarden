@@ -1,35 +1,38 @@
-﻿# 投资花园 InvestGarden
+# 投资花园 InvestGarden
 
-每天记一笔投资，喂一次宠物狗，用温暖的游戏化反馈养成记账习惯。
+用中国地图把「每周投资目标」变成一场城池攻占游戏：每天记录收益攒兵力，周末向目标城池发起进攻。
+
+## 玩法
+
+- **城池地图**：以中国 34 个省级行政区（含台湾省与南海诸岛）为城池，开局占领重庆。
+- **每周目标**：系统按「上周累计收益 × 1.2」生成本周目标兵力（首周 ¥500），可在地图页手动调整。
+- **每日记录**：记下当天盈亏，累计为本周兵力。
+- **进攻结算**：每周可进攻一次，自选要攻的敌方城池；本周兵力 ≥ 目标即胜、否则败。
+  - 胜：占领目标城池；
+  - 败：自选丢失一座己方城池，但永远保留最后一座。
+- **统计与设置**：累计收益、攻城战绩（占领数/进攻数/胜场）；深色模式、震动反馈、自动/手动检查更新。
 
 ## 技术栈
 
-- 原生 Android：Kotlin + Jetpack Compose + Material3
-- 存储：SharedPreferences + org.json（无第三方数据库）
-- 网络：HttpURLConnection（GitHub Releases 更新检测）
-- 图表：Canvas 自绘
-- 压缩：R8 + 资源收缩（APK 约 6.4 MB，旧 Flutter 版 50 MB）
-
-## 功能
-
-- 今日：输入资产/盈亏/笔记，完成记录触发庆祝动画（飘字、升级光晕、爪印粒子、摇尾小狗）
-- 连续打卡 Streak（同日多次投喂不增加连击）
-- 等级 / 经验 / 金币 / 4 枚成就勋章
-- 统计：资产走势折线图、本月收益、最近记录
-- 我的：深色模式、震动反馈、启动时自动检查更新、手动检查更新
-- 数据全部保存在本机，无账号、无云同步
+- Flutter 3.47.2 / Dart 3.13.2
+- provider（状态管理）+ shared_preferences（本地持久化）
+- 中国地图：阿里云 DataV GeoJSON + CustomPainter 自绘（无地图 SDK 依赖），数据合规包含台湾省与南海诸岛
+- GitHub Releases API 更新检查；正式 release 签名
 
 ## 构建
 
 ```
-./gradlew assembleRelease
+flutter pub get --no-example   # 国内可用 PUB_HOSTED_URL=https://pub.flutter-io.cn
+flutter test
+flutter build apk --release
 ```
 
-APK 输出：app/build/outputs/apk/release/app-release.apk
+APK 输出：`build/app/outputs/flutter-apk/app-release.apk`
 
-> 当前 Release 使用 debug 签名，仅用于分发测试；正式上架请配置正式签名密钥。
+原生 Kotlin/Compose 版本已归档：`native-v2.0.6` tag 与 `archive/native/` 目录。
 
 ## 版本
 
-- 2.0.0 — 原生 Kotlin/Compose 重构，体积从 50 MB 降至 6.4 MB
-- 旧 Flutter 版（1.1.1）已归档为 git tag flutter-final-v1.1.1
+- 3.0.0 — Flutter 重构 · 城池攻占玩法（正式签名，versionCode 11）
+- 2.0.x — 原生 Kotlin/Compose（装扮小屋 / 少女的日常）
+- 1.x — 初代 Flutter 版

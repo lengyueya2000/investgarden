@@ -1,9 +1,16 @@
 package com.investgarden.investgarden.ui.components
 
+import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,9 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -35,8 +46,23 @@ import kotlinx.coroutines.launch
 
 /** 完成记录后的庆祝覆盖层：飘字 + 光晕 + 温暖文案 */
 @Composable
-fun CelebrationOverlay(result: RecordResult, onDismiss: () -> Unit) {
+fun CelebrationOverlay(
+    result: RecordResult,
+    onDismiss: () -> Unit,
+    soundOn: Boolean = false,
+) {
     val p = LocalPalette.current
+    val context = LocalContext.current
+    // 自动关闭、点击与返回键可能同时触发，只消费第一次
+    var dismissed by remember { mutableStateOf(false) }
+    fun dismissOnce() {
+        if (!dismissed) {
+            dismissed = true
+            onDismiss()
+        }
+    }
+
+    BackHandler(enabled = true) { dismissOnce() }
 
     // 卡片入场
     val cardAnim = remember { Animatable(0f) }
@@ -46,6 +72,22 @@ fun CelebrationOverlay(result: RecordResult, onDismiss: () -> Unit) {
     val floats = List(3) { remember { Animatable(0f) } }
 
     LaunchedEffect(Unit) {
+        if (soundOn) {
+            @Suppress("DEPRECATION")
+            try {
+                val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                if (vibrator != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator.vibrate(VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(60)
+                    }
+                }
+            } catch (_: Throwable) {
+                // 设备不支持震动时不影响庆祝动画
+            }
+        }
         launch { cardAnim.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
         if (result.leveledUp) {
             launch { haloAnim.animateTo(1f, tween(700)); haloAnim.animateTo(0f, tween(500)) }
@@ -57,12 +99,17 @@ fun CelebrationOverlay(result: RecordResult, onDismiss: () -> Unit) {
             }
         }
         delay(1800)
-        onDismiss()
+        dismissOnce()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { dismissOnce() },
+            )
             .background(Color(0x990F172A))
             .padding(24.dp),
         contentAlignment = Alignment.Center,
@@ -96,7 +143,7 @@ fun CelebrationOverlay(result: RecordResult, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                if (result.todayCount > 1) "第 ${result.todayCount} 次记录完成！" else "今天也记过啦！",
+                if (result.todayCount > 1) "第 ${result.todayCount} 次记录完成！" else "今日记录完成！",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = p.ink,

@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -46,14 +45,18 @@ import java.util.Locale
 fun StatsPage(state: AppState) {
     val p = LocalPalette.current
     val records by state.records.collectAsState()
-    val fmt = remember { NumberFormat.getIntegerInstance(Locale.CHINA) }
+    val fmt = remember {
+        NumberFormat.getNumberInstance(Locale.CHINA).apply {
+            maximumFractionDigits = 2
+            minimumFractionDigits = 0
+        }
+    }
     val df = remember { SimpleDateFormat("M月d日", Locale.CHINA) }
     val latestAssets = records.firstOrNull()?.assets ?: 0.0
-    val now = Date()
-    val monthly = remember(records) {
-        val cal = java.util.Calendar.getInstance()
-        val month = cal.get(java.util.Calendar.MONTH)
-        val year = cal.get(java.util.Calendar.YEAR)
+    val cal = java.util.Calendar.getInstance()
+    val month = cal.get(java.util.Calendar.MONTH)
+    val year = cal.get(java.util.Calendar.YEAR)
+    val monthly = remember(records, year, month) {
         records.filter {
             val c = java.util.Calendar.getInstance().apply { timeInMillis = it.dateMillis }
             c.get(java.util.Calendar.MONTH) == month && c.get(java.util.Calendar.YEAR) == year
@@ -76,7 +79,11 @@ fun StatsPage(state: AppState) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Stat("¥${fmt.format(latestAssets)}", "当前资产", p.primary)
-                Stat("¥${if (monthly >= 0) "+" else ""}${fmt.format(monthly)}", "本月收益", p.green)
+                Stat(
+                    "¥${if (monthly >= 0) "+" else ""}${fmt.format(monthly)}",
+                    "本月收益",
+                    if (monthly < 0) Color(0xFFE5484D) else p.green,
+                )
                 Stat("${state.uniqueDaysCount}", "记账天数", p.primary)
             }
         }
@@ -85,6 +92,12 @@ fun StatsPage(state: AppState) {
         // 折线图
         ClayCard {
             Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    "单位: 千元",
+                    fontSize = 10.sp,
+                    color = p.mutedInk,
+                    modifier = Modifier.align(Alignment.End),
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -155,7 +168,8 @@ private fun LineChart(
     val df = remember { SimpleDateFormat("d日", Locale.CHINA) }
     val asc = remember(records) { records.reversed() }
     val values = asc.map { it.assets / 1000.0 }
-    val maxV = (values.maxOrNull() ?: 1.0) * 1.15 + 1
+    // 资产可能为负；下限保证刻度非零，避免除零产生 NaN/Infinity 坐标
+    val maxV = maxOf(1f, ((values.maxOrNull() ?: 0.0) * 1.15 + 1).toFloat())
     Canvas(modifier = Modifier.fillMaxWidth().height(180.dp)) {
         val w = size.width
         val h = size.height
@@ -168,13 +182,13 @@ private fun LineChart(
             drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
         }
         if (asc.size == 1) {
-            val cy = padTop + chartH * (1f - (values[0] / maxV).toFloat())
+            val cy = (padTop + chartH * (1f - values[0].toFloat() / maxV)).coerceIn(padTop, padTop + chartH)
             drawCircle(lineColor, radius = 6f, center = Offset(w / 2f, cy))
             return@Canvas
         }
         val pts = asc.indices.map { i ->
             val x = w * i / (asc.size - 1).toFloat()
-            val y = padTop + chartH * (1f - (values[i] / maxV).toFloat())
+            val y = (padTop + chartH * (1f - values[i].toFloat() / maxV)).coerceIn(padTop, padTop + chartH)
             Offset(x, y)
         }
         // 面积
@@ -199,11 +213,16 @@ private fun LineChart(
         // x 轴标签（首/中/尾）
         val labelIndices = listOf(0, asc.size / 2, asc.size - 1).distinct()
         labelIndices.forEach { i ->
-            val x = pts[i].x
+            // 首尾标签贴边对齐并内缩，避免超出画布被裁切
+            val x = pts[i].x.coerceIn(12f, w - 12f)
             val paint = android.graphics.Paint().apply {
                 color = android.graphics.Color.GRAY
                 textSize = 22f
-                textAlign = android.graphics.Paint.Align.CENTER
+                textAlign = when (i) {
+                    0 -> android.graphics.Paint.Align.LEFT
+                    asc.size - 1 -> android.graphics.Paint.Align.RIGHT
+                    else -> android.graphics.Paint.Align.CENTER
+                }
             }
             drawIntoCanvas { canvas ->
                 canvas.nativeCanvas.drawText(df.format(Date(asc[i].dateMillis)), x, h - 6f, paint)

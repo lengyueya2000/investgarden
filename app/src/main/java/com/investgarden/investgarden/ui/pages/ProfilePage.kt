@@ -39,7 +39,8 @@ fun ProfilePage(state: AppState, snackbar: SnackbarHostState) {
     val profile by state.profile.collectAsState()
     val autoCheck by state.autoCheck.collectAsState()
     val scope = rememberCoroutineScope()
-    var checking by remember { mutableStateOf(false) }
+    // 检查状态在 AppState：切 tab 不会取消检查协程或丢失结果
+    val checking by state.checkingUpdate.collectAsState()
 
     Column(
         modifier = Modifier
@@ -73,12 +74,10 @@ fun ProfilePage(state: AppState, snackbar: SnackbarHostState) {
             text = if (checking) "检查中..." else "检查更新",
             enabled = !checking,
             onClick = {
-                checking = true
                 scope.launch {
                     val (result, info) = state.checkForUpdate()
-                    checking = false
                     val msg = when (result) {
-                        UpdateCheckResult.AVAILABLE -> "发现新版本 ${info?.version}"
+                        UpdateCheckResult.AVAILABLE -> "发现新版本 v${info?.version}"
                         UpdateCheckResult.UP_TO_DATE -> "已是最新版本 🌱"
                         UpdateCheckResult.NO_SOURCE -> "未配置更新源"
                         UpdateCheckResult.FAILED -> "检查失败，请检查网络"
